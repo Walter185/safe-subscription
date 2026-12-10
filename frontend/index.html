@@ -13,7 +13,10 @@
   <body>
     <header class="topbar">
       <div class="topbar-inner">
-        <a class="brand" href="./" aria-label="Safe Subscription home"><span class="brand-icon" aria-hidden="true"><i></i></span><span>Safe <span class="brand-weight">Subscription</span></span></a>
+        <nav class="home-nav" aria-label="Main">
+          <a class="brand" href="./" data-home aria-label="Safe Subscription home"><span class="brand-icon" aria-hidden="true"><i></i></span><span>Safe <span class="brand-weight">Subscription</span></span></a>
+          <button class="button button-outline" id="header-home" type="button" data-home>Home</button>
+        </nav>
         <nav class="chain-nav" aria-label="Blockchain"><a href="https://cardano.org/" target="_blank" rel="noopener noreferrer"><span>Built on</span><strong>Cardano</strong></a></nav>
         <div class="header-wallet">
           <button class="button button-primary wallet-trigger" id="open-preprod" type="button">
@@ -49,7 +52,7 @@
         <div class="hero-art" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="orbit orbit-three"></span><span class="orbit-dot dot-one"></span><span class="orbit-dot dot-two"></span><span class="orbit-dot dot-three"></span><span class="brand-icon hero-mark"><i></i></span></div>
         <div class="hero-body">
           <span class="demo-badge"><i></i> Local demo</span>
-          <h1 id="page-title">Subscriptions</h1>
+          <h1 id="page-title" tabindex="-1">Subscriptions</h1>
           <p>Approve a provider, set a price range, and stay in control of every recurring payment.</p>
           <button class="button button-light" id="new-authorization" type="button"><span aria-hidden="true">+</span> New authorization</button>
         </div>

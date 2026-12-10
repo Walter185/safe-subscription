@@ -286,6 +286,15 @@ $("open-preprod").addEventListener("click", () => void openWallet(undefined, { c
 $("portfolio-fund").addEventListener("click", () => void openWallet("fund"));
 $("portfolio-manage").addEventListener("click", () => void openWallet("manage"));
 $("portfolio-refresh").addEventListener("click", () => void refreshProvider());
+for (const control of document.querySelectorAll("[data-home]")) {
+  control.addEventListener("click", (event) => {
+    if (control.matches("a") && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
+    event.preventDefault();
+    walletView = false;
+    renderDashboardMode();
+    $("page-title").focus();
+  });
+}
 $("portfolio-demo").addEventListener("click", () => {
   walletView = false;
   ++portfolioRequest;
