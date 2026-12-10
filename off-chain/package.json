@@ -38,6 +38,11 @@
     "@meshsdk/core": "2.0.1",
     "dotenv": "^16.4.0"
   },
+  "overrides": {
+    "@connectrpc/connect-node": {
+      "undici": "6.29.1"
+    }
+  },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "tsx": "^4.0.0",
