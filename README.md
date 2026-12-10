@@ -98,6 +98,8 @@ Apply the invoice migration after the provider label migration. Sign in with Lac
 
 The provider can choose **Collect invoice** and sign the Preprod transaction in Lace. **Submitted** means the transaction has been accepted for submission. Refresh the invoices after confirmation to see **Paid** and the Cardano receipt. The invoice is an off-chain billing record and the Aiken validator still enforces the subscription terms.
 
+Shared invoices use the Preprod Settings deployment configured on the server. Subscriptions under a deployment imported only into the browser remain available for direct on-chain management. When collecting an invoice, the API checks that both parties match the current on-chain output.
+
 ## Vercel deployment
 
 Import this GitHub repository into Vercel with the repository root as the root directory. The included `vercel.json` installs the off-chain dependencies, compiles the library against the checked-in Preprod blueprint, and publishes the browser assets. After changing Aiken, run `just refresh-hosted-blueprint` and commit the refreshed blueprint with the validator changes.

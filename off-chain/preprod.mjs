@@ -62,6 +62,12 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
     return new SubscriptionContract({ provider, network, settings: settingsRefFor(validateDeployment(deployment), 0) });
   }
 
+  function invoiceContract() {
+    const deployment = defaultPreprodDeployment();
+    if (!deployment) throw new Error("The shared Preprod deployment is unavailable for invoicing.");
+    return contract(deployment);
+  }
+
   async function readWallet(data) {
     if (!Array.isArray(data?.utxos) || data.utxos.length === 0 || data.utxos.length > 100
         || typeof data.changeAddress !== "string" || data.changeAddress.length > 120
@@ -129,17 +135,18 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("The wallet request must be a JSON object.");
       if (typeof action === "string" && action.startsWith("labels-")) return runLabels.run(action, body, origin);
       if (action === "invoice-list") return invoices.list(body, origin);
-      if (action === "invoice-issue") return invoices.issue(body, origin, contract(body.deployment), findOutput);
+      if (action === "invoice-issue") return invoices.issue(body, origin, invoiceContract(), findOutput);
       if (action === "invoice-pay") {
         const invoice = await invoices.payable(body, origin);
-        const instance = contract(body.deployment);
+        const instance = invoiceContract();
         const reference = { txHash: invoice.subscription_hash, outputIndex: invoice.subscription_index };
         const { address, wallet } = await readWallet(body.wallet);
         const output = await findOutput(instance, reference);
         const { terms } = instance.read(output);
         if (subscriptionPaymentKey(address) !== invoice.provider_key
-          || subscriptionPaymentKey(terms.provider) !== invoice.provider_key) {
-          throw new Error("Connect the approved provider in Lace.");
+          || subscriptionPaymentKey(terms.provider) !== invoice.provider_key
+          || subscriptionPaymentKey(terms.customer) !== invoice.customer_key) {
+          throw new Error("The connected provider and invoice must match the on-chain subscription.");
         }
         const built = await instance.collect(wallet, output, invoice.amount_lovelace, invoice.billing_period);
         return stage(built, { invoiceId: invoice.id });

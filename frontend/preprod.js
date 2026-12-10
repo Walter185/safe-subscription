@@ -17,6 +17,7 @@ const amountFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 6 });
 let wallet;
 let walletAddress;
 let deployment;
+let sharedDeployment;
 let providerReady = false;
 let labelsConfigured = false;
 let labelSession;
@@ -426,7 +427,7 @@ async function refreshPortfolio() {
         await openWallet("manage");
       }
       action(provider ? "Collect / details" : "Details", openDetails);
-      if (provider && labelsConfigured && entry.terms && Date.now() < entry.terms.expiresAt) {
+      if (provider && labelsConfigured && usesSharedDeployment() && entry.terms && Date.now() < entry.terms.expiresAt) {
         action("Issue invoice", () => {
           if (!labelSession) {
             $("provider-label-sync-status").textContent = "Sign in with Lace to issue and view invoices.";
@@ -569,7 +570,8 @@ async function refreshProvider() {
     const config = await api("config");
     providerReady = config.configured;
     labelsConfigured = !!config.labelsConfigured;
-    if (!deployment && config.deployment) saveDeployment(config.deployment);
+    sharedDeployment = config.deployment;
+    if (!deployment && sharedDeployment) saveDeployment(sharedDeployment);
     const providerStatus = config.provider === "koios"
       ? "Preprod connected via Koios."
       : "Preprod provider configured.";
@@ -579,12 +581,20 @@ async function refreshProvider() {
   } catch (error) {
     providerReady = false;
     labelsConfigured = false;
+    sharedDeployment = undefined;
     $("preprod-config").textContent = error.message;
   } finally {
     renderDeployment();
     renderDashboardMode();
     void refreshPortfolio();
   }
+}
+
+function usesSharedDeployment() {
+  return !!sharedDeployment && deployment?.seedUtxo?.txHash === sharedDeployment.seedUtxo.txHash
+    && deployment.seedUtxo.outputIndex === sharedDeployment.seedUtxo.outputIndex
+    && deployment.authKeyHash === sharedDeployment.authKeyHash
+    && deployment.applyDelay === sharedDeployment.applyDelay;
 }
 
 async function openWallet(initialView, { connectionOnly = false, newSubscription = false } = {}) {
