@@ -54,7 +54,7 @@ The Blockfrost key stays in the server environment. Lace signs the transactions,
 
 ## Vercel preview
 
-Import this GitHub repository into Vercel with the repository root as the root directory. The included `vercel.json` sets the install command, builds Aiken and the off-chain library, and publishes the browser assets.
+Import this GitHub repository into Vercel with the repository root as the root directory. The included `vercel.json` installs the off-chain dependencies, compiles the library against the checked-in Preprod blueprint, and publishes the browser assets. After changing Aiken, run `just refresh-hosted-blueprint` and commit the refreshed blueprint with the validator changes.
 
 Set `BLOCKFROST_PREPROD_PROJECT_ID` to a Preprod provider key and `SAFE_SUBSCRIPTION_SIGNING_SECRET` to a random secret of at least 32 characters in the Vercel project environment. Without these variables, the hosted dashboard runs in demo mode. The hosted backend uses the secret to tie each Lace witness to a transaction built by the server, even when separate function instances handle the two requests.
 

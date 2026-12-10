@@ -36,6 +36,11 @@ test-integration:
 frontend:
     node frontend/serve.mjs
 
+# Refresh the tracked hosted blueprint after changing the Aiken validators.
+refresh-hosted-blueprint: build-on-chain
+    mkdir -p off-chain/blueprints
+    cp blueprint/plutus.json off-chain/blueprints/preprod.json
+
 # --- Aggregate tasks ---
 build: build-on-chain build-off-chain
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
