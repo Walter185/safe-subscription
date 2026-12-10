@@ -78,8 +78,6 @@ h1, h2, h3, .brand, .metric dd, .chain-nav strong { font-family: Chivo, system-u
 .hero h1 { font-size: clamp(2.7rem, 6vw, 4.3rem); letter-spacing: -.076em; line-height: 1; margin-block: 14px 12px; }
 .hero p { max-width: 420px; color: #e4edff; line-height: 1.55; }
 .hero .button { margin-top: 23px; }
-.guest-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 23px; }
-.hero .guest-actions .button { margin-top: 0; }
 .hero-art { position: absolute; top: 50%; left: 77%; width: 390px; height: 340px; transform: translate(-50%, -50%); z-index: -1; display: grid; place-items: center; }
 @media (prefers-reduced-motion: no-preference) {
   .hero-art { transition: translate .25s ease-out; }

@@ -87,7 +87,7 @@ function renderWallet() {
     : "Review and sign testnet transactions in Lace.";
   $("connect-lace").textContent = wallet ? "Reconnect Lace" : "Connect Lace";
   const trigger = $("open-preprod");
-  $("header-wallet-label").textContent = wallet ? "Lace connected" : "Connect wallet";
+  $("header-wallet-label").textContent = wallet ? "Lace connected" : "Connect Lace";
   const headerAddress = $("header-wallet-address");
   headerAddress.textContent = walletAddress ? address.textContent : "";
   headerAddress.hidden = !wallet;
@@ -365,7 +365,6 @@ function openEdit(entry) {
 }
 
 $("open-preprod").addEventListener("click", () => void openWallet(undefined, { connectionOnly: true }));
-$("guest-connect").addEventListener("click", () => void openWallet(undefined, { connectionOnly: true }));
 $("portfolio-fund").addEventListener("click", () => {
   editReference = undefined;
   fund.reset();
