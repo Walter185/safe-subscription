@@ -1,0 +1,38 @@
+const providerKey = (process.env.BLOCKFROST_PREPROD_PROJECT_ID ?? "").trim();
+const signingSecret = process.env.SAFE_SUBSCRIPTION_SIGNING_SECRET ?? "";
+const configured = /^preprod[a-zA-Z0-9]+$/.test(providerKey) && signingSecret.length >= 32;
+let preprod;
+
+export default async function handler(request, response) {
+  response.setHeader("Cache-Control", "no-store");
+  const origin = request.headers.origin;
+  if (origin && origin !== "https://" + request.headers.host) {
+    return response.status(403).json({ error: "Use the same site for the wallet and the Preprod backend." });
+  }
+  const action = request.query.action;
+  if (action === "config" && request.method === "GET") {
+    return response.status(200).json({ configured });
+  }
+  if (request.method !== "POST" || !request.headers["content-type"]?.startsWith("application/json")) {
+    return response.status(405).json({ error: "Use a JSON POST request." });
+  }
+  if (!configured) {
+    return response.status(503).json({ error: "The hosted Preprod provider is not configured. The local demo remains available." });
+  }
+  try {
+    const body = typeof request.body === "string" ? JSON.parse(request.body) : request.body;
+    if (!body || Array.isArray(body) || typeof body !== "object" || JSON.stringify(body).length > 262_144) {
+      return response.status(400).json({ error: "The wallet request is invalid or too large." });
+    }
+    if (!preprod) {
+      const { createPreprod } = await import("../../off-chain/preprod.mjs");
+      preprod = createPreprod(providerKey, signingSecret);
+    }
+    return response.status(200).json(await preprod.run(action, body));
+  } catch (error) {
+    const message = error?.message ?? "The Preprod request failed.";
+    return response.status(400).json({
+      error: message.split(providerKey).join("[redacted]").split(signingSecret).join("[redacted]").slice(0, 600),
+    });
+  }
+}
