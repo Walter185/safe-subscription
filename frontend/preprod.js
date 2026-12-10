@@ -73,7 +73,7 @@ function renderWallet() {
   address.title = walletAddress ?? "";
   $("preprod-title").textContent = walletOnly ? "Preprod wallet" : "Preprod authorizations";
   $("wallet-intro").textContent = walletOnly
-    ? "Connect Lace to use Cardano test ADA."
+    ? wallet ? "Lace is connected for Cardano Preprod." : "Connect Lace to use Cardano test ADA."
     : "Review and sign testnet transactions in Lace.";
   $("connect-lace").textContent = wallet ? "Reconnect Lace" : "Connect Lace";
   const trigger = $("open-preprod");
@@ -290,9 +290,9 @@ for (const control of document.querySelectorAll("[data-home]")) {
   control.addEventListener("click", (event) => {
     if (control.matches("a") && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
     event.preventDefault();
-    walletView = false;
+    walletView = !!walletAddress;
     renderDashboardMode();
-    $("page-title").focus();
+    $(walletView ? "wallet-dashboard-title" : "page-title").focus();
   });
 }
 $("portfolio-demo").addEventListener("click", () => {
