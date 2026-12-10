@@ -147,6 +147,8 @@
       </section>
       <section class="wallet-panel" id="preprod-fund-panel" aria-label="Subscription terms" hidden>
         <form id="preprod-fund">
+          <label>Provider name (optional)<input name="providerName" maxlength="60" placeholder="e.g. Studio Cloud" aria-describedby="provider-name-note"></label>
+          <p class="wallet-meta provider-name-note" id="provider-name-note">Saved in this browser as a label for the provider address.</p>
           <label>Approved provider address<input name="provider" maxlength="120" placeholder="addr_test1…" required spellcheck="false"></label>
           <div class="field-grid">
             <label>Minimum charge (tADA)<input name="minimum" type="number" min="0.000001" step="0.000001" value="10" required></label>

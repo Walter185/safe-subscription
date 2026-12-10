@@ -199,6 +199,19 @@ function amount(value) {
 
 const ada = (lovelace) => amountFormat.format(lovelace / 1_000_000) + " tADA";
 
+function providerLabelKey(customer, provider) {
+  return "safe-subscription-provider-label:" + customer + ":" + provider;
+}
+
+function providerLabel(terms) {
+  if (terms.customer !== walletAddress) return "";
+  try {
+    return localStorage.getItem(providerLabelKey(terms.customer, terms.provider)) ?? "";
+  } catch {
+    return "";
+  }
+}
+
 function renderDashboardMode() {
   $("guest-home").hidden = !!walletAddress || demoView;
   $("wallet-dashboard").hidden = !walletAddress || demoView;
@@ -236,7 +249,7 @@ async function refreshPortfolio() {
       const title = document.createElement("strong");
       title.className = "provider-name";
       title.textContent = entry.terms?.provider
-        ? entry.terms.provider.slice(0, 17) + "…" + entry.terms.provider.slice(-6)
+        ? providerLabel(entry.terms) || (entry.terms.provider.slice(0, 17) + "…" + entry.terms.provider.slice(-6))
         : entry.role;
       if (entry.terms?.provider) title.title = entry.terms.provider;
       const reference = document.createElement("span");
@@ -358,6 +371,7 @@ function openEdit(entry) {
   const remaining = Math.ceil((terms.expiresAt - Math.max(Date.now(), terms.startsAt)) / terms.periodLength);
   fund.reset();
   createButton.disabled = false;
+  fund.elements.providerName.value = providerLabel(terms);
   fund.elements.provider.value = terms.provider;
   fund.elements.minimum.value = terms.minimum / 1_000_000;
   fund.elements.maximum.value = terms.maximum / 1_000_000;
@@ -480,6 +494,7 @@ function setReference(result) {
 fund.addEventListener("submit", run(async (event) => {
   requireDeployment();
   const fields = new FormData(event.currentTarget);
+  const providerName = fields.get("providerName").trim();
   const provider = fields.get("provider").trim();
   if (!isPaymentAddress(provider)) throw new Error("Enter a valid provider testnet payment address.");
   const terms = {
@@ -497,6 +512,13 @@ fund.addEventListener("submit", run(async (event) => {
     show("Cancellation submitted. Once the refund confirms, sign again to create the replacement.");
   } else {
     await transact("fund", terms);
+    if (providerName) {
+      try {
+        localStorage.setItem(providerLabelKey(walletAddress, provider), providerName);
+      } catch {
+        // The confirmed subscription can still be identified by its address.
+      }
+    }
     createButton.disabled = true;
     show("Subscription submitted. Refresh Home after the transaction confirms.");
   }
@@ -528,7 +550,8 @@ manage.addEventListener("submit", run(async (event) => {
   if (action === "inspect") {
     const result = await api(action, { deployment, reference });
     const { terms, lastPaidPeriod, balance } = result;
-    $("preprod-details").textContent = "Provider: " + terms.provider + " · " + ada(balance)
+    const name = providerLabel(terms);
+    $("preprod-details").textContent = "Provider: " + (name ? name + " (" + terms.provider + ")" : terms.provider) + " · " + ada(balance)
       + " available · Approved range: " + ada(terms.minimum) + "–" + ada(terms.maximum)
       + (lastPaidPeriod < 0 ? " · No period charged yet." : " · Last collected period: " + (lastPaidPeriod + 1) + ".");
     show("Unspent subscription output confirmed on Preprod.");
