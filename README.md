@@ -21,6 +21,7 @@ safe-subscription/
 ├── on-chain/                   # Aiken
 ├── off-chain/                  # MeshJS (TypeScript)
 ├── devnet/                     # Yaci DevKit (TypeScript)
+├── frontend/                   # Browser dashboard and local demo server
 ├── blueprint/                  # CIP-57 Plutus blueprint (drop or build plutus.json here)
 ├── spec/                       # Protocol specification (plain Markdown)
 └── README.md
@@ -33,6 +34,12 @@ just build    # Build all components (on-chain first, so the blueprint exists)
 just test     # Build the blueprint, then run every component's tests in order
 just clean    # Remove build artifacts
 ```
+
+## Frontend demo
+
+Run `just frontend` from the repository root and open `http://127.0.0.1:4173`. On Windows, `node frontend/serve.mjs` also starts the demo directly. Use a seeded authorization to test a charge, advance its simulated billing period, or cancel it. To create another authorization, use a Cardano testnet payment address from a test wallet or from a seeded provider in the dashboard.
+
+This demo keeps its state in browser storage. It checks the recipient, approved range, balance, and billing period locally. It neither connects to a wallet nor submits transactions to Cardano.
 
 ## Subscription verification and deployment
 

@@ -96,6 +96,9 @@ h1, h2, h3, .brand, .metric dd { font-family: Manrope, system-ui, sans-serif; }
 .terms dt { color: var(--muted); font-size: .75rem; }
 .terms dd { font-weight: 800; margin-top: 2px; overflow-wrap: anywhere; font-size: .93rem; }
 .charge { margin-top: 15px; }
+.charge-actions { margin-top: 8px; }
+.charge > label input { font-family: ui-monospace, monospace; font-size: .78rem; }
+.text-button.period-button { color: var(--accent); margin-right: 12px; }
 .charge-actions, .dialog-actions { display: flex; gap: 8px; align-items: end; }
 .charge-actions label { flex: 1; min-width: 0; }
 .text-button { border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; color: #8c2c51; font-size: .82rem; padding: 3px 0; margin-top: 7px; }
