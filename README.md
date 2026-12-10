@@ -74,7 +74,7 @@ The provider can choose **Collect invoice** and sign the Preprod transaction in 
 
 Import this GitHub repository into Vercel with the repository root as the root directory. The included `vercel.json` installs the off-chain dependencies, compiles the library against the checked-in Preprod blueprint, and publishes the browser assets. After changing Aiken, run `just refresh-hosted-blueprint` and commit the refreshed blueprint with the validator changes.
 
-Set `BLOCKFROST_PREPROD_PROJECT_ID` to a Preprod provider key and `SAFE_SUBSCRIPTION_SIGNING_SECRET` to a random secret of at least 32 characters in the Vercel project environment. Without these variables, the hosted dashboard runs in demo mode. The hosted backend uses the secret to tie each Lace witness to a transaction built by the server, even when separate function instances handle the two requests.
+Set `SAFE_SUBSCRIPTION_SIGNING_SECRET` to a random secret of at least 32 characters in the Vercel project environment. Set `SAFE_SUBSCRIPTION_PREPROD_PROVIDER=koios` to use the public Koios endpoint. To use Blockfrost instead, leave the provider setting blank and supply `BLOCKFROST_PREPROD_PROJECT_ID` with an existing Preprod key. The hosted backend uses the signing secret to tie each Lace witness to a transaction built by the server, even when separate function instances handle the two requests. Without a configured provider and signing secret, the hosted dashboard runs in demo mode.
 
 ## Subscription verification and deployment
 

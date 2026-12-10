@@ -2,7 +2,9 @@ import { providerLabelCookie, providerLabelSession } from "../../off-chain/provi
 
 const providerKey = (process.env.BLOCKFROST_PREPROD_PROJECT_ID ?? "").trim();
 const signingSecret = process.env.SAFE_SUBSCRIPTION_SIGNING_SECRET ?? "";
-const configured = /^preprod[a-zA-Z0-9]+$/.test(providerKey) && signingSecret.length >= 32;
+const providerName = process.env.SAFE_SUBSCRIPTION_PREPROD_PROVIDER === "koios" ? "koios" : "blockfrost";
+const configured = signingSecret.length >= 32
+  && (providerName === "koios" || /^preprod[a-zA-Z0-9]+$/.test(providerKey));
 let preprod;
 
 export default async function handler(request, response) {
@@ -17,7 +19,12 @@ export default async function handler(request, response) {
       return response.status(200).json({ configured });
     }
     const { defaultPreprodDeployment, providerLabelsConfigured } = await import("../../off-chain/preprod.mjs");
-    return response.status(200).json({ configured, deployment: defaultPreprodDeployment(), labelsConfigured: providerLabelsConfigured() });
+    return response.status(200).json({
+      configured,
+      provider: providerName,
+      deployment: defaultPreprodDeployment(),
+      labelsConfigured: providerLabelsConfigured(),
+    });
   }
   if (request.method !== "POST" || !request.headers["content-type"]?.startsWith("application/json")) {
     return response.status(405).json({ error: "Use a JSON POST request." });
@@ -36,7 +43,7 @@ export default async function handler(request, response) {
     }
     if (!preprod) {
       const { createPreprod } = await import("../../off-chain/preprod.mjs");
-      preprod = createPreprod(providerKey, signingSecret);
+      preprod = createPreprod(providerKey, signingSecret, providerName);
     }
     if (action === "labels-list" || action === "labels-save" || String(action).startsWith("invoice-")) {
       body.session = providerLabelSession(request.headers.cookie);
@@ -48,9 +55,8 @@ export default async function handler(request, response) {
     }
     return response.status(200).json(result);
   } catch (error) {
-    const message = error?.message ?? "The Preprod request failed.";
-    return response.status(400).json({
-      error: message.split(providerKey).join("[redacted]").split(signingSecret).join("[redacted]").slice(0, 600),
-    });
+    const message = (error?.message ?? "The Preprod request failed.").split(signingSecret).join("[redacted]");
+    const safeMessage = providerKey ? message.split(providerKey).join("[redacted]") : message;
+    return response.status(400).json({ error: safeMessage.slice(0, 600) });
   }
 }
