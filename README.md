@@ -77,10 +77,25 @@ The generated gift-card template passed the full local suite on commit `144aab0`
 
 | Preprod record | Status |
 | --- | --- |
-| Deployment commands and validator addresses | Pending deployment |
-| Policy IDs | Pending implementation and deployment |
+| Settings deployment | [Confirmed in Preprod block 5513445](https://preprod.cardanoscan.io/transaction/45c5162b95e2c239d2ee1b5a1e1851fbf61bbfe9f49a56067112d46e56bdecad), output index `0` |
+| Settings script address | `addr_test1wq4weklpke0x5tq4ajgh2sxyys2wlqflscc9q7dwcqcmgtqltmf08` |
+| Settings minting policy ID | `2aecdbe1b65e6a2c15ec917540c42414ef813f86305079aec031b42c` |
+| Subscription spending script address | `addr_test1wpwrrttc007ls6l9y4xugh97jepanqzrfnhfht9h68fqvqszuvn49`, derived using the confirmed Settings policy. First funding and spend verification are pending. |
 | Frontend command and `.env.example` | `just frontend`; configure `BLOCKFROST_PREPROD_PROJECT_ID` from the root template |
 | Confirmed subscription transactions | Pending Preprod verification |
+
+Use the following public configuration in **Advanced → Import** or as the JSON value of `SAFE_SUBSCRIPTION_SETTINGS_DEPLOYMENT` to reuse these Settings:
+
+```json
+{
+  "seedUtxo": {
+    "txHash": "1b945698786a23002cac3c9a88b151c3c46f40ba849d782a597a408cbb9ad3f4",
+    "outputIndex": 0
+  },
+  "authKeyHash": "e598a976fa6102db0a466f9493a166f587014225b484ee281759f39b",
+  "applyDelay": 0
+}
+```
 
 ## Development
 
