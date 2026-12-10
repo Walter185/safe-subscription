@@ -126,6 +126,7 @@ async function api(action, body) {
 }
 
 async function connect({ closeOnSuccess = false, newSubscription = false } = {}) {
+  $("portfolio-submission").hidden = true;
   labelSession = undefined;
   $("provider-label-sync-status").textContent = "";
   wallet = undefined;
@@ -274,6 +275,11 @@ async function refreshPortfolio() {
     const entries = await api("portfolio", { deployment, address: walletAddress });
     if (request !== portfolioRequest) return;
     message.textContent = entries.length ? "" : "This wallet has no unspent authorizations on this contract.";
+    const submission = $("portfolio-submission");
+    if (!submission.hidden && entries.some((entry) =>
+      entry.reference.txHash === submission.dataset.txHash)) {
+      $("portfolio-submission-status").textContent = "Subscription confirmed on Cardano Preprod.";
+    }
     for (const entry of entries) {
       const row = document.createElement("article");
       row.className = "authorization portfolio-row";
@@ -483,6 +489,7 @@ function disconnectWallet() {
   if (busy) return;
   wallet = undefined;
   walletAddress = undefined;
+  $("portfolio-submission").hidden = true;
   labelSession = undefined;
   $("provider-label-sync-status").textContent = "";
   demoView = false;
@@ -560,7 +567,15 @@ fund.addEventListener("submit", run(async (event) => {
     setView("fund");
     show("Cancellation submitted. Once the refund confirms, sign again to create the replacement.");
   } else {
-    await transact("fund", terms);
+    const result = await transact("fund", terms);
+    createButton.disabled = true;
+    const submission = $("portfolio-submission");
+    submission.dataset.txHash = result.txHash;
+    $("portfolio-submission-status").textContent = "Subscription submitted. Refresh to check confirmation.";
+    $("portfolio-submission-link").href = link.href;
+    submission.hidden = false;
+    dialog.close();
+    $("portfolio-refresh").focus();
     if (providerName) {
       try {
         localStorage.setItem(providerLabelKey(walletAddress, provider), providerName);
@@ -577,8 +592,6 @@ fund.addEventListener("submit", run(async (event) => {
         }
       }
     }
-    createButton.disabled = true;
-    show("Subscription submitted. Refresh Home after the transaction confirms.");
   }
   void refreshPortfolio();
 }));
