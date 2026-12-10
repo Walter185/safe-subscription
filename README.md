@@ -32,6 +32,24 @@ just test     # Build the blueprint, then run every component's tests in order
 just clean    # Remove build artifacts
 ```
 
+## Escrow verification and deployment
+
+1. **Build and test locally.** Run `just build` and `just test` from the repository root with Aiken, Node.js, a POSIX shell, and Yaci DevKit available. Confirm the Yaci end-to-end tests ran, since the generated runner can skip them when Yaci is missing. Exercise deposit creation, venue-approved refunds, customer-approved payouts and recovery after expiry. Cover invalid signatures, destinations, amounts and validity ranges as described in the [escrow specification](spec/escrow.md).
+2. **Deploy to Cardano Preprod.** After the local tests pass, use a Preprod provider and a wallet funded with test ADA. Document the deployment commands used and record the deployed validator addresses and any policy IDs used by escrow. Supply provider credentials locally through the variables documented in the frontend's `.env.example`.
+3. **Verify on Preprod.** Run the frontend against Preprod using the single command documented below. Use separate test accounts for the customer and venue and verify each settlement path with a fresh deposit. Check the confirmed transactions in a Preprod explorer and record the relevant transaction hashes here.
+4. **Submit the verified commit.** Push the implementation, tests and updated README to GitHub. Enter the public repository URL and the verified commit SHA in the final submission form. A hosted frontend URL is optional under the [official rules](https://alwaystrue.io/terms-hackathon).
+
+### Verification status
+
+The generated template passed `just build` and its seven Aiken tests. A Windows application control policy blocked the native Rollup dependency when starting the MeshJS tests. The escrow implementation and its local integration tests are pending.
+
+| Preprod record | Status |
+| --- | --- |
+| Deployment commands and validator addresses | Pending deployment |
+| Policy IDs | Pending implementation and deployment |
+| Frontend command and `.env.example` | Pending frontend implementation |
+| Confirmed escrow transactions | Pending Preprod verification |
+
 ## Development
 
 `build`, `test`, and `clean` run from the top level. Some components also expose a long-running `dev` — a watch mode, a local devnet, or a REPL. Not every component has one (it's optional), so check with `just -f <dir>/Justfile --list` and run it directly, e.g. `just -f <dir>/Justfile dev`.
