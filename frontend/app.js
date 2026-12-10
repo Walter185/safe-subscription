@@ -28,7 +28,7 @@ function startDemo() {
       min: min * unit, max: max * unit, balance: balance * unit, paid: paid * unit,
       interval: 30, periods: 6, period: 0, lastPaid: paid ? 0 : -1, cancelled: false,
     })),
-    activity: [{ title: "Signal Studio charge approved", detail: "15 tADA · Period 1", date: Date.now() }],
+    activity: [{ title: "Signal Studio charge approved", detail: "15 tADA · Period 1", date: Date.now(), outcome: "approved" }],
   };
 }
 
@@ -55,8 +55,8 @@ function save() {
   }
 }
 
-function record(title, detail) {
-  state.activity.unshift({ title, detail, date: Date.now() });
+function record(title, detail, outcome) {
+  state.activity.unshift({ title, detail, date: Date.now(), outcome });
   state.activity = state.activity.slice(0, 30);
   save();
 }
@@ -153,14 +153,14 @@ function chargeForm(entry, message) {
     if (error) {
       feedback.className = "feedback";
       feedback.textContent = error;
-      record(entry.name + " charge rejected", error);
+      record(entry.name + " charge rejected", error, "rejected");
       renderActivity();
       return;
     }
     entry.balance -= value;
     entry.paid += value;
     entry.lastPaid = entry.period;
-    record(entry.name + " charge approved", ada(value) + " · Period " + (entry.period + 1));
+    record(entry.name + " charge approved", ada(value) + " · Period " + (entry.period + 1), "approved");
     render("Simulated charge approved.");
     $("detail").querySelector("[type=submit]")?.focus();
     balanceAlert(entry);
@@ -219,6 +219,9 @@ function renderDetail(message) {
 function renderActivity() {
   const rows = state.activity.slice(0, 5).map((entry) => {
     const row = node("div", "activity-row");
+    // Older demo records only stored the outcome in their title.
+    const legacyOutcome = entry.title.match(/ charge (approved|rejected)$/)?.[1];
+    row.dataset.outcome = entry.outcome ?? legacyOutcome ?? "";
     const heading = node("div");
     heading.append(node("strong", "", entry.title), node("p", "", entry.detail));
     const date = new Date(entry.date);

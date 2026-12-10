@@ -114,6 +114,8 @@ h1, h2, h3, .brand, .metric dd, .chain-nav strong { font-family: Chivo, system-u
 .activity { margin-top: 24px; }
 .activity-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding-block: 11px; border-top: 1px solid var(--line); }
 .activity-row strong { overflow-wrap: anywhere; }
+.activity-row[data-outcome=approved] strong { color: #186744; }
+.activity-row[data-outcome=rejected] strong { color: #a1284a; }
 .activity-row p, .activity-row time, .empty { color: var(--muted); font-size: .87rem; line-height: 1.5; }
 .activity-row time { text-align: right; }
 .empty { padding: 14px 0; }
