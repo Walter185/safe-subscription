@@ -71,6 +71,8 @@ Set `BLOCKFROST_PREPROD_PROJECT_ID` to a Preprod provider key and `SAFE_SUBSCRIP
 
 The generated gift-card template passed the full local suite on commit `144aab0`. A targeted Linux run on commit `a771c8f` passed all 18 Aiken tests, the Yaci smoke test, and the Safe Subscription integration test. Two test wallets funded the subscription, collected 10.50 ADA within an 11 ADA cap, rejected an over-cap and duplicate charge, and returned the remaining 39.50 ADA on cancellation.
 
+[Local verification evidence and reproduction steps](docs/local-verification.md)
+
 | Preprod record | Status |
 | --- | --- |
 | Deployment commands and validator addresses | Pending deployment |
