@@ -109,6 +109,9 @@ trap 'teardown 130' INT
 trap 'teardown 143' TERM
 
 echo "Starting ephemeral Yaci devnet (logs: $LOG) ..."
+# Yaci uses NODE_VERSION for Cardano Node, including inside Node.js images.
+# Pin the devnet release whose archive supplies all binaries Yaci requires.
+export NODE_VERSION="${CARDANO_INIT_DEVNET_NODE_VERSION:-10.6.2}"
 # Start the devnet in its own process group (its PGID is its PID), so
 # stop_devnet can stop all of it at once. `setsid` does this on Linux; job
 # control does it elsewhere (macOS), but dash turns job control off when

@@ -195,10 +195,9 @@ The library is pre-release and not audited: its behavior and script hashes may c
 
 The `devnet/` directory runs a local throwaway chain via Yaci DevKit. `just test-integration` spins it up, runs an integration smoke test, and tears it down; `just -f devnet/Justfile dev` starts a persistent devnet that off-chain components connect to automatically (via `.env`).
 
-On Windows, run the integration suite in WSL2 Linux or a Linux container. The Yaci CLI reports `Unsupported platform: win32` in native PowerShell and Git Bash. In a Linux container based on the official Node.js image, clear its `NODE_VERSION` variable so Yaci uses its own Cardano Node version.
+On Windows, run the integration suite in WSL2 Linux or a Linux container. The Yaci CLI reports `Unsupported platform: win32` in native PowerShell and Git Bash. The integration script selects Cardano Node 10.6.2 for its local chain.
 
 ```bash
-unset NODE_VERSION
 CARDANO_INIT_REQUIRE_DEVNET=1 just test
 ```
 

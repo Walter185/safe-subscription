@@ -36,4 +36,4 @@ just build
 CARDANO_INIT_REQUIRE_DEVNET=1 just test
 ```
 
-If you use the official Node.js Docker image, first run `unset NODE_VERSION` so Yaci selects its own Cardano Node release.
+The devnet test selects Cardano Node 10.6.2 for Yaci. Set `CARDANO_INIT_DEVNET_NODE_VERSION` to test another compatible devnet release.
