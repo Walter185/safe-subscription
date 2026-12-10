@@ -15,7 +15,7 @@
       <div class="topbar-inner">
         <a class="brand" href="./" aria-label="Safe Subscription home"><span class="brand-icon" aria-hidden="true"><i></i></span><span>Safe <span class="brand-weight">Subscription</span></span></a>
         <nav class="chain-nav" aria-label="Blockchain"><a href="https://cardano.org/" target="_blank" rel="noopener noreferrer"><span>Built on</span><strong>Cardano</strong></a></nav>
-        <button class="button button-outline wallet-trigger" id="open-preprod" type="button">Preprod wallet</button>
+        <button class="button button-primary wallet-trigger" id="open-preprod" type="button">Connect wallet</button>
       </div>
     </header>
     <main class="workspace">
@@ -86,7 +86,7 @@
     </dialog>
     <dialog id="preprod-dialog" class="preprod-dialog" aria-labelledby="preprod-title">
       <div class="dialog-header">
-        <div><span class="network"><i></i> Cardano Preprod</span><h2 id="preprod-title">Preprod wallet</h2><p>Sign transactions in Lace with test ADA.</p></div>
+        <div><span class="network"><i></i> Cardano Preprod</span><h2 id="preprod-title">Preprod wallet</h2><p id="wallet-intro">Connect Lace to use Cardano test ADA.</p></div>
         <button type="button" class="icon-button" id="close-preprod" aria-label="Close Preprod wallet">×</button>
       </div>
       <section class="wallet-section" aria-labelledby="lace-title">
@@ -96,19 +96,16 @@
       <p class="wallet-message" id="preprod-config"></p>
       <p class="wallet-message" id="preprod-status" role="status"></p>
       <a class="transaction-link" id="preprod-transaction" target="_blank" rel="noopener noreferrer" hidden>View transaction in Preprod explorer</a>
-      <section class="wallet-panel" aria-labelledby="settings-title">
-        <h3 id="settings-title">Protocol Settings</h3>
-        <p class="wallet-meta" id="settings-state">Launch the Settings contract once, or import an existing deployment.</p>
-        <div class="dialog-actions wallet-actions">
-          <button type="button" class="button button-outline" id="launch-settings">Launch Settings</button>
-          <button type="button" class="button button-outline" id="copy-settings" hidden>Copy deployment</button>
-        </div>
-        <form id="import-settings" class="wallet-inline-form">
-          <label>Deployment JSON<input name="deployment" placeholder="Paste deployment JSON" required spellcheck="false"></label>
-          <button class="button button-outline" type="submit">Import</button>
-        </form>
+      <section class="wallet-panel" id="preprod-setup" aria-labelledby="setup-title" hidden>
+        <h3 id="setup-title">Set up Preprod</h3>
+        <p class="wallet-meta">Launch the protocol settings once before funding an authorization.</p>
+        <button type="button" class="button button-primary" id="launch-settings">Launch Settings</button>
       </section>
-      <section class="wallet-panel" aria-labelledby="fund-title">
+      <div class="wallet-view-switcher" id="preprod-view-switcher" role="group" aria-label="Preprod actions" hidden>
+        <button type="button" class="button button-outline" data-preprod-view="fund" aria-controls="preprod-fund-panel" aria-expanded="false">Fund</button>
+        <button type="button" class="button button-outline" data-preprod-view="manage" aria-controls="preprod-manage-panel" aria-expanded="false">Manage</button>
+      </div>
+      <section class="wallet-panel" id="preprod-fund-panel" aria-labelledby="fund-title" hidden>
         <h3 id="fund-title">Fund an authorization</h3>
         <form id="preprod-fund">
           <label>Approved provider address<input name="provider" maxlength="120" placeholder="addr_test1…" required spellcheck="false"></label>
@@ -122,7 +119,7 @@
           <button class="button button-primary" type="submit">Fund with Lace</button>
         </form>
       </section>
-      <section class="wallet-panel" aria-labelledby="manage-title">
+      <section class="wallet-panel" id="preprod-manage-panel" aria-labelledby="manage-title" hidden>
         <h3 id="manage-title">Manage an authorization</h3>
         <form id="preprod-manage">
           <div class="field-grid">
@@ -138,6 +135,20 @@
           </div>
         </form>
       </section>
+      <details class="wallet-panel wallet-advanced" id="preprod-advanced" hidden>
+        <summary>Advanced</summary>
+        <p class="wallet-meta" id="settings-state"></p>
+        <div class="dialog-actions wallet-actions">
+          <button type="button" class="button button-outline" id="copy-lace-address">Copy wallet address</button>
+          <button type="button" class="button button-outline" id="disconnect-lace">Disconnect</button>
+          <button type="button" class="button button-outline" id="copy-settings" hidden>Copy deployment</button>
+          <button type="button" class="button button-outline" id="replace-settings" hidden>Launch new Settings</button>
+        </div>
+        <form id="import-settings" class="wallet-inline-form">
+          <label>Deployment JSON<input name="deployment" placeholder="Paste deployment JSON" required spellcheck="false"></label>
+          <button class="button button-outline" type="submit">Import</button>
+        </form>
+      </details>
     </dialog>
   </body>
 </html>

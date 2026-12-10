@@ -3,6 +3,7 @@ import { showBalanceAlert } from "./balance-alert.js";
 
 const $ = (id) => document.getElementById(id);
 const storageKey = "safe-subscription-preprod-settings";
+const walletStorageKey = "safe-subscription-lace-session";
 const dialog = $("preprod-dialog");
 const status = $("preprod-status");
 const link = $("preprod-transaction");
@@ -10,7 +11,10 @@ const manage = $("preprod-manage");
 const amountFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 6 });
 
 let wallet;
+let walletAddress;
 let deployment;
+let providerReady = false;
+let view;
 let busy = false;
 try {
   deployment = JSON.parse(localStorage.getItem(storageKey));
@@ -35,10 +39,47 @@ function saveDeployment(next) {
 }
 
 function renderDeployment() {
+  const canTransact = !!wallet && providerReady;
+  $("preprod-setup").hidden = !canTransact || !!deployment;
+  $("preprod-view-switcher").hidden = !canTransact || !deployment;
+  $("preprod-advanced").hidden = !wallet;
   $("copy-settings").hidden = !deployment;
+  $("replace-settings").hidden = !canTransact || !deployment;
   $("settings-state").textContent = deployment
-    ? "A Settings deployment is selected. Copy it to share this contract with the provider."
-    : "Launch the Settings contract once, or import an existing deployment.";
+    ? "A Settings deployment is selected."
+    : "Import a deployment to use an existing subscription contract.";
+  setView(canTransact && deployment ? view : undefined);
+}
+
+function setView(next) {
+  view = next;
+  for (const action of ["fund", "manage"]) {
+    const visible = view === action;
+    $("preprod-" + action + "-panel").hidden = !visible;
+    dialog.querySelector('[data-preprod-view="' + action + '"]').setAttribute("aria-expanded", String(visible));
+  }
+}
+
+function renderWallet() {
+  const address = $("lace-address");
+  address.textContent = walletAddress ? walletAddress.slice(0, 18) + "…" + walletAddress.slice(-6) : "No wallet connected.";
+  address.title = walletAddress ?? "";
+  $("wallet-intro").textContent = wallet ? "Review and sign testnet transactions in Lace." : "Connect Lace to use Cardano test ADA.";
+  $("connect-lace").textContent = wallet ? "Reconnect Lace" : "Connect Lace";
+  const trigger = $("open-preprod");
+  trigger.textContent = wallet ? "Lace connected" : "Connect wallet";
+  trigger.classList.toggle("button-outline", !!wallet);
+  trigger.classList.toggle("button-primary", !wallet);
+  renderDeployment();
+}
+
+function rememberWallet(connected) {
+  try {
+    if (connected) localStorage.setItem(walletStorageKey, "lace");
+    else localStorage.removeItem(walletStorageKey);
+  } catch {
+    // Wallet access remains valid for the current page.
+  }
 }
 
 async function api(action, body) {
@@ -55,18 +96,30 @@ async function api(action, body) {
   return result;
 }
 
-async function connect() {
+async function connect(remember = true) {
   wallet = undefined;
-  $("lace-address").textContent = "No wallet connected.";
+  walletAddress = undefined;
+  renderWallet();
   if (!globalThis.cardano?.lace?.enable) throw new Error("Open this page in a browser with Lace installed and unlocked.");
   const candidate = await globalThis.cardano.lace.enable();
   if (await candidate.getNetworkId() !== 0) throw new Error("Switch Lace to Cardano Testnet → Preprod and connect again.");
   const address = toTestnetAddress(await candidate.getChangeAddress());
   if (!isPaymentAddress(address)) throw new Error("Use a Lace testnet address controlled by a payment key.");
   wallet = candidate;
-  $("lace-address").textContent = address;
-  $("connect-lace").textContent = "Reconnect Lace";
-  show("Lace connected to a Cardano testnet. Preprod inputs are checked before each transaction.");
+  walletAddress = address;
+  rememberWallet(remember);
+  renderWallet();
+  if (dialog.open) show("Lace connected to a Cardano testnet.");
+}
+
+async function restoreWallet() {
+  try {
+    if (localStorage.getItem(walletStorageKey) === "lace" && await globalThis.cardano?.lace?.isEnabled?.()) {
+      await connect();
+    }
+  } catch {
+    // Restoring a session must not request wallet access from the user.
+  }
 }
 
 function amount(value) {
@@ -85,7 +138,7 @@ async function transact(action, data) {
   link.hidden = true;
   show("Building the Preprod transaction…");
   const changeAddress = await wallet.getChangeAddress();
-  if (toTestnetAddress(changeAddress) !== $("lace-address").textContent) {
+  if (toTestnetAddress(changeAddress) !== walletAddress) {
     throw new Error("The Lace account changed. Reconnect it before building the transaction.");
   }
   const utxos = await wallet.getUtxos();
@@ -115,29 +168,54 @@ function run(work) {
 }
 
 $("open-preprod").addEventListener("click", async () => {
+  setView(undefined);
+  $("preprod-advanced").open = false;
   dialog.showModal();
-  renderDeployment();
+  renderWallet();
   try {
     const config = await api("config");
+    providerReady = config.configured;
     const providerStatus = config.provider === "koios"
-      ? "Koios is connected to Cardano Preprod at block " + config.height + "."
+      ? "Preprod connected via Koios."
       : "Preprod provider configured.";
     $("preprod-config").textContent = config.configured
-      ? providerStatus + " Set Lace to Cardano Preprod before signing."
-      : "Set BLOCKFROST_PREPROD_PROJECT_ID in the root .env to enable Preprod transactions.";
+      ? providerStatus
+      : "Preprod transactions are unavailable on this deployment.";
   } catch (error) {
+    providerReady = false;
     $("preprod-config").textContent = error.message;
+  } finally {
+    renderDeployment();
   }
 });
 
 $("close-preprod").addEventListener("click", () => dialog.close());
-$("connect-lace").addEventListener("click", run(connect));
-$("launch-settings").addEventListener("click", run(async () => {
+$("connect-lace").addEventListener("click", run(() => connect()));
+$("disconnect-lace").addEventListener("click", run(() => {
+  wallet = undefined;
+  walletAddress = undefined;
+  rememberWallet(false);
+  renderWallet();
+  show("Wallet disconnected.");
+  $("connect-lace").focus();
+}));
+$("copy-lace-address").addEventListener("click", run(async () => {
+  if (!walletAddress) throw new Error("Connect Lace first.");
+  await navigator.clipboard.writeText(walletAddress);
+  show("Wallet address copied.");
+}));
+for (const control of dialog.querySelectorAll("[data-preprod-view]")) {
+  control.addEventListener("click", () => setView(view === control.dataset.preprodView ? undefined : control.dataset.preprodView));
+}
+const launchSettings = run(async () => {
   if (deployment && !window.confirm("Launch a different Settings deployment? Existing authorizations still use their original deployment.")) return;
   const result = await transact("setup", {});
   saveDeployment(result.deployment);
-  show("Settings submitted. Wait for confirmation before collecting a charge. Validator: " + result.scriptAddress);
-}));
+  $("preprod-advanced").open = false;
+  show("Settings submitted. Wait for confirmation before collecting a charge.");
+});
+$("launch-settings").addEventListener("click", launchSettings);
+$("replace-settings").addEventListener("click", launchSettings);
 
 $("copy-settings").addEventListener("click", run(async () => {
   await navigator.clipboard.writeText(JSON.stringify(deployment));
@@ -154,6 +232,7 @@ $("import-settings").addEventListener("submit", run((event) => {
     throw new Error("Paste a valid Settings deployment from this app.");
   }
   saveDeployment(candidate);
+  $("preprod-advanced").open = false;
   show("Settings deployment selected.");
 }));
 
@@ -178,8 +257,11 @@ $("preprod-fund").addEventListener("submit", run(async (event) => {
     balance: amount(fields.get("balance")), interval: fields.get("interval"), periods: fields.get("periods"),
   });
   setReference(result);
+  setView("manage");
   show("Authorization submitted. Wait for confirmation before collecting or cancelling.");
 }));
+
+void restoreWallet();
 
 manage.addEventListener("submit", run(async (event) => {
   requireDeployment();

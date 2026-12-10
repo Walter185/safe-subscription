@@ -141,8 +141,9 @@ input, select { border: 1px solid #cddbf0; color: var(--ink); background: #fff; 
 .feedback { font-size: .83rem; line-height: 1.4; color: #892448; margin-top: 7px; }
 .feedback:empty { display: none; }
 .feedback.success { color: #186744; }
-.wallet-trigger { color: var(--accent-dark); }
+.wallet-trigger.button-outline { color: var(--accent-dark); }
 .preprod-dialog { width: min(610px, calc(100% - 28px)); }
+.preprod-dialog [hidden] { display: none !important; }
 .preprod-dialog .network { margin-bottom: 7px; }
 .wallet-section { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
 .wallet-section > div { min-width: 0; }
@@ -153,6 +154,11 @@ input, select { border: 1px solid #cddbf0; color: var(--ink); background: #fff; 
 .wallet-message[data-error=true] { color: #892448; }
 .wallet-panel { border-top: 1px solid var(--line); margin-top: 15px; padding-top: 13px; }
 .wallet-panel h3 { margin-bottom: 6px; }
+.wallet-panel > .button { margin-top: 10px; }
+.wallet-view-switcher { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.wallet-view-switcher button[aria-expanded=true] { background: var(--accent-soft); color: var(--accent-dark); border-color: #a8bde3; }
+.wallet-advanced summary { cursor: pointer; color: var(--muted); font-size: .86rem; font-weight: 700; }
+.wallet-advanced p { margin-top: 8px; }
 .wallet-actions { justify-content: start; margin-top: 7px; }
 .wallet-inline-form { display: flex; align-items: end; gap: 7px; margin-top: 8px; }
 .wallet-inline-form label { flex: 1; margin-bottom: 0; }
