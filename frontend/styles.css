@@ -169,6 +169,7 @@ h1, h2, h3, .brand, .metric dd, .chain-nav strong { font-family: Chivo, system-u
 .footer-brand .brand { font-size: 1rem; }
 .footer-brand .brand-icon { width: 30px; }
 .footer-credit { color: var(--muted); }
+.footer-version { color: var(--muted); font-variant-numeric: tabular-nums; }
 .footer-credit strong { color: var(--ink); }
 .footer-links a { color: var(--accent); font-weight: 700; text-decoration: none; }
 .footer-links a:hover { text-decoration: underline; }
