@@ -98,7 +98,9 @@ just test-integration
 
 ## Network
 
-The active network is controlled by a single variable — `CARDANO_NETWORK` in [`.env`](.env) — which every component reads at runtime. This project is generated for **preview**:
+On a fresh checkout, copy [`.env.example`](.env.example) to `.env` (`Copy-Item .env.example .env` in PowerShell or `cp .env.example .env` in Bash). Keep provider keys in the local `.env` and wallet credentials in the local `off-chain/.env` using [the off-chain template](off-chain/.env.example). Git ignores both local files.
+
+Every component reads `CARDANO_NETWORK` at runtime. The template defaults to **preview**:
 
 ```bash
 CARDANO_NETWORK=preview
