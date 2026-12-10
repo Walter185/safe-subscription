@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Manage recurring payments with provider-specific authorizations and spending caps.">
+    <link rel="stylesheet" href="./styles.css">
+    <title>Safe Subscription</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="./" aria-label="Safe Subscription home"><span class="brand-icon" aria-hidden="true"><i></i></span><span>Safe<span class="brand-weight">Subscription</span></span></a>
+        <div class="topbar-actions"><span class="network"><i></i> Cardano Preprod</span><span class="avatar" aria-hidden="true">SS</span></div>
+      </div>
+    </header>
+    <main class="workspace">
+      <section class="hero" aria-labelledby="page-title">
+        <div class="hero-art" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="orbit orbit-three"></span><span class="orbit-dot dot-one"></span><span class="orbit-dot dot-two"></span><span class="orbit-dot dot-three"></span><div class="shield"><i></i></div></div>
+        <div class="hero-body">
+          <span class="demo-badge"><i></i> Local demo</span>
+          <h1 id="page-title">Subscriptions</h1>
+          <p>Approve a provider, set a price range, and stay in control of every recurring payment.</p>
+          <button class="button button-light" id="new-authorization" type="button"><span aria-hidden="true">+</span> New authorization</button>
+        </div>
+      </section>
+      <dl class="metrics" aria-label="Subscription totals">
+        <div class="metric"><dt>Active authorizations</dt><dd id="active-count">0</dd></div>
+        <div class="metric"><dt>Available prepaid balance</dt><dd id="funded-total">0 <small>tADA</small></dd></div>
+        <div class="metric"><dt>Authorized charges</dt><dd id="paid-total">0 <small>tADA</small></dd></div>
+      </dl>
+      <div class="dashboard">
+        <section class="ledger" aria-labelledby="ledger-title">
+          <div class="section-header"><div><h2 id="ledger-title">Your authorizations</h2><p>Control who can charge you and how much.</p></div></div>
+          <div class="filters" role="group" aria-label="Filter authorizations">
+            <button type="button" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-filter="active" aria-pressed="false">Active</button>
+            <button type="button" data-filter="cancelled" aria-pressed="false">Cancelled</button>
+          </div>
+          <div id="authorizations" class="authorization-list"></div>
+        </section>
+        <aside class="detail" id="detail" aria-label="Selected authorization"></aside>
+      </div>
+      <section class="activity" aria-labelledby="activity-title">
+        <div class="section-header"><div><h2 id="activity-title">Recent activity</h2><p>Simulated charges, refunds, and new authorizations.</p></div></div>
+        <div id="activity-list"></div>
+      </section>
+      <footer>Safe Subscription · Local demo. Transactions are simulated and never sent to Cardano.</footer>
+    </main>
+    <dialog id="authorization-dialog" aria-labelledby="dialog-title">
+      <form id="authorization-form">
+        <div class="dialog-header"><div><h2 id="dialog-title">New authorization</h2><p>Set the terms a provider can charge against.</p></div><button type="button" class="icon-button" aria-label="Close" data-close>×</button></div>
+        <label>Provider name<input name="provider" required maxlength="48" placeholder="e.g. Studio Cloud"></label>
+        <label>Provider testnet address<input name="address" required maxlength="120" placeholder="addr_test1…" autocomplete="off" spellcheck="false"></label>
+        <div class="field-grid">
+          <label>Minimum charge (tADA)<input name="minimum" type="number" min="0.000001" step="0.000001" required value="10"></label>
+          <label>Price cap (tADA)<input name="maximum" type="number" min="0.000001" step="0.000001" required value="11"></label>
+          <label>Prepaid balance (tADA)<input name="balance" type="number" min="0.000001" step="0.000001" required value="50"></label>
+          <label>Billing interval<select name="interval"><option value="7">Every 7 days</option><option value="30" selected>Every 30 days</option><option value="90">Every 90 days</option></select></label>
+        </div>
+        <label>Number of billing periods<input name="periods" type="number" min="1" max="120" step="1" required value="6"></label>
+        <p id="form-error" class="feedback" role="alert"></p>
+        <div class="dialog-actions"><button type="button" class="button button-outline" data-close>Cancel</button><button class="button button-primary" type="submit">Create demo authorization</button></div>
+      </form>
+    </dialog>
+    <dialog id="cancel-dialog" aria-labelledby="cancel-title">
+      <form id="cancel-form">
+        <div class="dialog-header"><div><h2 id="cancel-title">Cancel authorization?</h2><p id="cancel-summary"></p></div></div>
+        <div class="dialog-actions"><button type="button" class="button button-outline" data-close>Keep authorization</button><button class="button button-danger" type="submit">Confirm cancellation</button></div>
+      </form>
+    </dialog>
+  </body>
+</html>
