@@ -64,6 +64,12 @@ To sync provider names between browsers, apply the migration in `supabase/migrat
 
 On Home, choose **Sync provider names** and approve the Lace message. The server verifies the Cardano payment key and consumes the short-lived challenge once. An HTTP-only cookie restores the sync session when the page reloads. It expires after one hour or is cleared when you disconnect. This message grants access to labels. Spending and billing permissions remain on Cardano.
 
+### Invoices on Preprod
+
+Apply the invoice migration after the provider label migration. Sign in with Lace from Home to activate the private dashboard session. As the approved provider, choose **Issue invoice** on an active subscription, enter a description and an amount within the approved range, and submit the invoice for the current period. The customer sees it as **Received** and the provider sees it as **Issued**.
+
+The provider can choose **Collect invoice** and sign the Preprod transaction in Lace. **Submitted** means the transaction has been accepted for submission. Refresh the invoices after confirmation to see **Paid** and the Cardano receipt. The invoice is an off-chain billing record and the Aiken validator still enforces the subscription terms.
+
 ## Vercel preview
 
 Import this GitHub repository into Vercel with the repository root as the root directory. The included `vercel.json` installs the off-chain dependencies, compiles the library against the checked-in Preprod blueprint, and publishes the browser assets. After changing Aiken, run `just refresh-hosted-blueprint` and commit the refreshed blueprint with the validator changes.

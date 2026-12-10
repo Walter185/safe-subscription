@@ -58,6 +58,11 @@
           <p class="wallet-message" id="provider-label-sync-status" role="status"></p>
           <div id="portfolio-list" class="authorization-list"></div>
         </section>
+        <section class="wallet-portfolio invoice-portfolio" id="invoice-portfolio" aria-labelledby="invoice-title" hidden>
+          <div class="section-header"><h2 id="invoice-title">Invoices</h2><button class="button button-outline" id="invoice-refresh" type="button">Refresh invoices</button></div>
+          <p class="wallet-meta" id="invoice-status" role="status"></p>
+          <div id="invoice-list" class="authorization-list"></div>
+        </section>
       </section>
       <div id="demo-dashboard" hidden>
       <section class="hero" aria-labelledby="page-title">
@@ -164,6 +169,17 @@
           </div>
           <button class="button button-primary" type="submit">Create with Lace</button>
         </form>
+      </section>
+      <section class="wallet-panel" id="preprod-invoice-panel" aria-label="Invoice details" hidden>
+        <form id="preprod-invoice">
+          <label>Description<input name="description" placeholder="e.g. Studio Cloud daily plan" maxlength="120" required></label>
+          <label>Invoice amount (tADA)<input name="amount" type="number" min="0.000001" step="0.000001" required></label>
+          <button class="button button-primary" type="submit">Issue invoice</button>
+        </form>
+      </section>
+      <section class="wallet-panel" id="preprod-invoice-payment-panel" aria-label="Invoice payment" hidden>
+        <p class="wallet-meta" id="invoice-payment-details"></p>
+        <button class="button button-primary" id="invoice-collect" type="button">Collect with Lace</button>
       </section>
       <section class="wallet-panel" id="preprod-manage-panel" aria-labelledby="manage-title" hidden>
         <h3 id="manage-title">Manage an authorization</h3>

@@ -68,6 +68,7 @@ h1, h2, h3, .brand, .metric dd, .chain-nav strong { font-family: Chivo, system-u
 .wallet-dashboard-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .wallet-portfolio { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 20px; }
 .wallet-portfolio .authorization-list:not(:empty) { margin-top: 12px; }
+.invoice-portfolio { margin-top: 16px; }
 .portfolio-row { grid-template-columns: minmax(0, 1fr) auto; }
 .portfolio-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
 #return-to-wallet { margin-top: 14px; }
