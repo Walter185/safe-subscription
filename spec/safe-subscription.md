@@ -18,7 +18,7 @@ The provider submits each collection transaction. Prepaid funds bound the total 
 
 - Store monetary values in lovelace and timestamps in POSIX milliseconds. Require a positive billing interval, ordered price bounds, and an expiry after the start time.
 - For collection, require a bounded transaction validity range wholly inside one billing period and before expiry. The current period must be later than the recorded last paid period. Unused periods expire without accumulating charges.
-- Require exactly one input from the subscription validator per transaction. A collection creates exactly one continuing output that preserves the terms, records the paid period, and keeps the entire unused balance at the validator. A separate payout output pays the approved amount to the exact provider address. Cancellation sends the full remaining balance to the recorded customer address. Fees are funded from separate wallet inputs.
+- Require exactly one script input per transaction, the subscription being spent. This prevents another script input from relying on the same payout. A collection creates exactly one continuing output that preserves the terms, records the paid period, and keeps the entire unused balance at the validator. A separate payout output pays the approved amount to the exact provider address. Cancellation sends the full remaining value to the recorded customer address. Fees are funded from separate wallet inputs.
 - Gate collection through the designated ContractsLibrary Settings instance. Customer cancellation remains available while collections are paused and after expiry.
 - Keep payer and provider details off-chain. Record only the keys, addresses and terms needed to validate the transaction.
 

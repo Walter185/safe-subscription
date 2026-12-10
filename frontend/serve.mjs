@@ -1,18 +1,85 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
+import { loadEnvFile } from "node:process";
+import { fileURLToPath } from "node:url";
 
 const routes = new Map([
   ["/", ["index.html", "text/html"]],
   ["/index.html", ["index.html", "text/html"]],
   ["/styles.css", ["styles.css", "text/css"]],
   ["/app.js", ["app.js", "text/javascript"]],
+  ["/address.js", ["address.js", "text/javascript"]],
+  ["/preprod.js", ["preprod.js", "text/javascript"]],
 ]);
 
 const host = "127.0.0.1";
 const port = Number(process.env.SAFE_SUBSCRIPTION_PORT ?? 4173);
 
+try {
+  loadEnvFile(fileURLToPath(new URL("../.env", import.meta.url)));
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
+}
+
+const projectId = (process.env.BLOCKFROST_PREPROD_PROJECT_ID ?? "").trim();
+let preprod;
+
+function json(response, status, data) {
+  response.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+  response.end(JSON.stringify(data));
+}
+
+async function readBody(request) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > 262_144) throw new Error("The wallet request is too large.");
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+
+async function preprodRequest(request, response, action) {
+  const hostname = request.headers.host;
+  const validHost = hostname === host + ":" + port || hostname === "localhost:" + port;
+  if (!validHost || request.headers.origin && request.headers.origin !== "http://" + hostname) {
+    json(response, 403, { error: "Use the local frontend to access the Preprod backend." });
+    return;
+  }
+  if (action === "config" && request.method === "GET") {
+    json(response, 200, { configured: /^preprod[a-zA-Z0-9]+$/.test(projectId) });
+    return;
+  }
+  if (request.method !== "POST" || !request.headers["content-type"]?.startsWith("application/json")) {
+    json(response, 405, { error: "Use a JSON POST request." });
+    return;
+  }
+  if (!/^preprod[a-zA-Z0-9]+$/.test(projectId)) {
+    json(response, 503, { error: "Set BLOCKFROST_PREPROD_PROJECT_ID to a Preprod project key in the local .env." });
+    return;
+  }
+  try {
+    if (!preprod) {
+      const { createPreprod } = await import("../off-chain/preprod.mjs").catch(() => {
+        throw new Error("Build the project with just build before using the Preprod wallet.");
+      });
+      preprod = createPreprod(projectId);
+    }
+    json(response, 200, await preprod.run(action, await readBody(request)));
+  } catch (error) {
+    const message = error?.message ?? "The Preprod request failed.";
+    json(response, 400, { error: message.split(projectId).join("[redacted]").slice(0, 600) });
+  }
+}
+
 createServer(async (request, response) => {
-  const asset = routes.get(request.url?.split("?", 1)[0]);
+  const pathname = request.url?.split("?", 1)[0];
+  if (pathname?.startsWith("/api/preprod/")) {
+    await preprodRequest(request, response, pathname.slice("/api/preprod/".length));
+    return;
+  }
+  const asset = routes.get(pathname);
   if (!asset || !["GET", "HEAD"].includes(request.method)) {
     response.writeHead(asset ? 405 : 404).end();
     return;

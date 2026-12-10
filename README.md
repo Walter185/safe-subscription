@@ -41,6 +41,23 @@ Run `just frontend` from the repository root and open `http://127.0.0.1:4173`. O
 
 This demo keeps its state in browser storage. It checks the recipient, approved range, balance, and billing period locally. It neither connects to a wallet nor submits transactions to Cardano.
 
+## Preprod wallet
+
+1. Run `just build` to compile the validator and the Mesh transaction library. Add a Preprod Blockfrost project key to the root `.env` as `BLOCKFROST_PREPROD_PROJECT_ID`.
+2. Run `just frontend`, then open **Preprod wallet** in a browser with Lace. Set Lace to Cardano Preprod, fund both test wallets with tADA, and connect the customer wallet. The server verifies wallet inputs against Preprod before building transactions.
+3. Choose **Launch Settings** and approve the Settings transaction in Lace. Wait for confirmation. **Copy deployment** gives you the public configuration that identifies the same validator in another browser profile.
+4. Enter the provider's Preprod payment address and approve **Fund with Lace**. Save the transaction hash and output index. Use **Inspect** after confirmation to check the approved terms.
+5. Switch Lace to the provider's wallet and reconnect. Import the public Settings configuration and enter the output reference if using another browser profile. Select **Collect with Lace**. A successful collection produces a new output reference.
+6. Reconnect the customer wallet and use **Cancel with Lace** against the latest output to return the remaining balance.
+
+The Blockfrost key stays in the server environment. Lace signs the transactions, and the server submits them to Preprod. The dashboard remains available without a provider key for local simulation.
+
+## Vercel preview
+
+Import this GitHub repository into Vercel with the repository root as the root directory. The included `vercel.json` sets the install command, builds Aiken and the off-chain library, and publishes the browser assets.
+
+Set `BLOCKFROST_PREPROD_PROJECT_ID` to a Preprod provider key and `SAFE_SUBSCRIPTION_SIGNING_SECRET` to a random secret of at least 32 characters in the Vercel project environment. Without these variables, the hosted dashboard runs in demo mode. The hosted backend uses the secret to tie each Lace witness to a transaction built by the server, even when separate function instances handle the two requests.
+
 ## Subscription verification and deployment
 
 1. **Build and test locally.** Run `just build` and `just test` from the repository root with Aiken, Node.js, a POSIX shell, and Yaci DevKit available. Confirm the Yaci end-to-end tests ran. Exercise funding, collection within the approved range, rejection of invalid charges, and cancellation as described in the [subscription specification](spec/safe-subscription.md).
@@ -50,13 +67,13 @@ This demo keeps its state in browser storage. It checks the recipient, approved 
 
 ### Verification status
 
-The generated gift-card template passed `just build` and the full local `just test` suite in Docker Desktop's Linux engine. The strict run on commit `144aab0` passed seven Aiken tests, nine MeshJS unit tests, the Yaci smoke test and the gift-card integration test. The subscription validator and its integration tests are pending.
+The generated gift-card template passed the full local suite on commit `144aab0`. A targeted Linux run on commit `a771c8f` passed all 18 Aiken tests, the Yaci smoke test, and the Safe Subscription integration test. Two test wallets funded the subscription, collected 10.50 ADA within an 11 ADA cap, rejected an over-cap and duplicate charge, and returned the remaining 39.50 ADA on cancellation.
 
 | Preprod record | Status |
 | --- | --- |
 | Deployment commands and validator addresses | Pending deployment |
 | Policy IDs | Pending implementation and deployment |
-| Frontend command and `.env.example` | Pending frontend implementation |
+| Frontend command and `.env.example` | `just frontend`; configure `BLOCKFROST_PREPROD_PROJECT_ID` from the root template |
 | Confirmed subscription transactions | Pending Preprod verification |
 
 ## Development

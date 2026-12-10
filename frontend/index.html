@@ -6,13 +6,14 @@
     <meta name="description" content="Manage recurring payments with provider-specific authorizations and spending caps.">
     <link rel="stylesheet" href="./styles.css">
     <script type="module" src="./app.js"></script>
+    <script type="module" src="./preprod.js"></script>
     <title>Safe Subscription</title>
   </head>
   <body>
     <header class="topbar">
       <div class="topbar-inner">
         <a class="brand" href="./" aria-label="Safe Subscription home"><span class="brand-icon" aria-hidden="true"><i></i></span><span>Safe <span class="brand-weight">Subscription</span></span></a>
-        <div class="topbar-actions"><span class="network"><i></i> Cardano Preprod</span><span class="avatar" aria-hidden="true">SS</span></div>
+        <div class="topbar-actions"><button class="button button-outline wallet-trigger" id="open-preprod" type="button">Preprod wallet</button><span class="avatar" aria-hidden="true">SS</span></div>
       </div>
     </header>
     <main class="workspace">
@@ -46,7 +47,7 @@
         <div class="section-header"><div><h2 id="activity-title">Recent activity</h2><p>Simulated charges, refunds, and new authorizations.</p></div></div>
         <div id="activity-list"></div>
       </section>
-      <footer>Safe Subscription · Local demo. Transactions are simulated and never sent to Cardano.</footer>
+      <footer>Safe Subscription · Dashboard activity is simulated. Use Preprod wallet for real testnet transactions.</footer>
     </main>
     <dialog id="authorization-dialog" aria-labelledby="dialog-title">
       <form id="authorization-form">
@@ -69,6 +70,61 @@
         <div class="dialog-header"><div><h2 id="cancel-title">Cancel authorization?</h2><p id="cancel-summary"></p></div></div>
         <div class="dialog-actions"><button type="button" class="button button-outline" data-close>Keep authorization</button><button class="button button-danger" type="submit">Confirm cancellation</button></div>
       </form>
+    </dialog>
+    <dialog id="preprod-dialog" class="preprod-dialog" aria-labelledby="preprod-title">
+      <div class="dialog-header">
+        <div><span class="network"><i></i> Cardano Preprod</span><h2 id="preprod-title">Preprod wallet</h2><p>Sign transactions in Lace with test ADA.</p></div>
+        <button type="button" class="icon-button" id="close-preprod" aria-label="Close Preprod wallet">×</button>
+      </div>
+      <section class="wallet-section" aria-labelledby="lace-title">
+        <div><h3 id="lace-title">Lace wallet</h3><p class="wallet-meta" id="lace-address">No wallet connected.</p></div>
+        <button class="button button-primary" type="button" id="connect-lace">Connect Lace</button>
+      </section>
+      <p class="wallet-message" id="preprod-config"></p>
+      <p class="wallet-message" id="preprod-status" role="status"></p>
+      <a class="transaction-link" id="preprod-transaction" target="_blank" rel="noopener noreferrer" hidden>View transaction in Preprod explorer</a>
+      <section class="wallet-panel" aria-labelledby="settings-title">
+        <h3 id="settings-title">Protocol Settings</h3>
+        <p class="wallet-meta" id="settings-state">Launch the Settings contract once, or import an existing deployment.</p>
+        <div class="dialog-actions wallet-actions">
+          <button type="button" class="button button-outline" id="launch-settings">Launch Settings</button>
+          <button type="button" class="button button-outline" id="copy-settings" hidden>Copy deployment</button>
+        </div>
+        <form id="import-settings" class="wallet-inline-form">
+          <label>Deployment JSON<input name="deployment" placeholder="Paste deployment JSON" required spellcheck="false"></label>
+          <button class="button button-outline" type="submit">Import</button>
+        </form>
+      </section>
+      <section class="wallet-panel" aria-labelledby="fund-title">
+        <h3 id="fund-title">Fund an authorization</h3>
+        <form id="preprod-fund">
+          <label>Approved provider address<input name="provider" maxlength="120" placeholder="addr_test1…" required spellcheck="false"></label>
+          <div class="field-grid">
+            <label>Minimum charge (tADA)<input name="minimum" type="number" min="0.000001" step="0.000001" value="10" required></label>
+            <label>Price cap (tADA)<input name="maximum" type="number" min="0.000001" step="0.000001" value="11" required></label>
+            <label>Prepaid balance (tADA)<input name="balance" type="number" min="0.000001" step="0.000001" value="50" required></label>
+            <label>Billing interval<select name="interval"><option value="1">Every day</option><option value="7">Every 7 days</option><option value="30" selected>Every 30 days</option><option value="90">Every 90 days</option></select></label>
+            <label>Number of billing periods<input name="periods" type="number" min="1" max="120" step="1" value="6" required></label>
+          </div>
+          <button class="button button-primary" type="submit">Fund with Lace</button>
+        </form>
+      </section>
+      <section class="wallet-panel" aria-labelledby="manage-title">
+        <h3 id="manage-title">Manage an authorization</h3>
+        <form id="preprod-manage">
+          <div class="field-grid">
+            <label>Transaction hash<input name="hash" maxlength="64" pattern="[0-9a-fA-F]{64}" required spellcheck="false"></label>
+            <label>Output index<input name="index" type="number" min="0" max="65535" step="1" value="0" required></label>
+          </div>
+          <p class="wallet-meta" id="preprod-details"></p>
+          <label>Collect amount (tADA)<input name="amount" type="number" min="0.000001" step="0.000001" value="10.5"></label>
+          <div class="dialog-actions wallet-actions">
+            <button class="button button-outline" type="submit" name="action" value="inspect">Inspect</button>
+            <button class="button button-primary" type="submit" name="action" value="collect">Collect with Lace</button>
+            <button class="button button-outline" type="submit" name="action" value="cancel">Cancel with Lace</button>
+          </div>
+        </form>
+      </section>
     </dialog>
   </body>
 </html>
