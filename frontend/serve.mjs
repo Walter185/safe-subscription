@@ -9,6 +9,7 @@ const routes = new Map([
   ["/styles.css", ["styles.css", "text/css"]],
   ["/app.js", ["app.js", "text/javascript"]],
   ["/address.js", ["address.js", "text/javascript"]],
+  ["/balance-alert.js", ["balance-alert.js", "text/javascript"]],
   ["/preprod.js", ["preprod.js", "text/javascript"]],
   ["/vendor/sweetalert2.all.min.js", ["node_modules/sweetalert2/dist/sweetalert2.all.min.js", "text/javascript"]],
 ]);

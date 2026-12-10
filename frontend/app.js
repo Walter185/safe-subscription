@@ -1,4 +1,5 @@
-import { demoAddress, isPaymentAddress } from './address.js';
+import { demoAddress, isPaymentAddress } from "./address.js";
+import { showBalanceAlert } from "./balance-alert.js";
 
 const $ = (id) => document.getElementById(id);
 const storageKey = "safe-subscription-demo-v1";
@@ -123,36 +124,7 @@ function chargeError(entry, amount, address) {
 
 function balanceAlert(entry) {
   if (statusOf(entry) !== "Active") return;
-
-  let alert;
-  if (entry.balance < entry.min) {
-    alert = {
-      icon: "error",
-      title: "Insufficient prepaid balance",
-      text: entry.name + " has " + ada(entry.balance) + " left. The minimum charge is " + ada(entry.min) + ", so no charge can go through.",
-    };
-  } else if (entry.balance < 2 * entry.max) {
-    alert = {
-      icon: "warning",
-      title: "Low prepaid balance",
-      text: entry.balance < entry.max
-        ? entry.name + " has " + ada(entry.balance) + " left. A smaller charge may fit, but the " + ada(entry.max) + " price cap is no longer covered."
-        : entry.name + " has " + ada(entry.balance) + " left, enough for only one more charge at the " + ada(entry.max) + " price cap.",
-    };
-  }
-
-  if (alert) {
-    if (globalThis.Swal) {
-      void globalThis.Swal.fire({
-        ...alert,
-        confirmButtonText: "Got it",
-        confirmButtonColor: "#0033ad",
-        customClass: { popup: "balance-alert" },
-      });
-    } else {
-      window.alert(alert.title + "\n\n" + alert.text);
-    }
-  }
+  showBalanceAlert({ name: entry.name, balance: entry.balance, minimum: entry.min, maximum: entry.max });
 }
 
 function chargeForm(entry, message) {

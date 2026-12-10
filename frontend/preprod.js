@@ -1,4 +1,5 @@
 import { isPaymentAddress, toTestnetAddress } from "./address.js";
+import { showBalanceAlert } from "./balance-alert.js";
 
 const $ = (id) => document.getElementById(id);
 const storageKey = "safe-subscription-preprod-settings";
@@ -189,6 +190,9 @@ manage.addEventListener("submit", run(async (event) => {
       + " available · Approved range: " + ada(terms.minimum) + "–" + ada(terms.maximum)
       + (lastPaidPeriod < 0 ? " · No period charged yet." : " · Last collected period: " + (lastPaidPeriod + 1) + ".");
     show("Unspent subscription output confirmed on Preprod.");
+    if (Date.now() < terms.expiresAt) {
+      showBalanceAlert({ name: "This authorization", balance, minimum: terms.minimum, maximum: terms.maximum }, dialog);
+    }
     return;
   }
   const data = action === "collect" ? { reference, amount: amount(fields.get("amount")) } : { reference };
