@@ -13,12 +13,13 @@
     <header class="topbar">
       <div class="topbar-inner">
         <a class="brand" href="./" aria-label="Safe Subscription home"><span class="brand-icon" aria-hidden="true"><i></i></span><span>Safe <span class="brand-weight">Subscription</span></span></a>
-        <div class="topbar-actions"><button class="button button-outline wallet-trigger" id="open-preprod" type="button">Preprod wallet</button><span class="avatar" aria-hidden="true">SS</span></div>
+        <nav class="chain-nav" aria-label="Blockchain"><a href="https://cardano.org/" target="_blank" rel="noopener noreferrer"><span>Built on</span><strong>Cardano</strong></a></nav>
+        <button class="button button-outline wallet-trigger" id="open-preprod" type="button">Preprod wallet</button>
       </div>
     </header>
     <main class="workspace">
       <section class="hero" aria-labelledby="page-title">
-        <div class="hero-art" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="orbit orbit-three"></span><span class="orbit-dot dot-one"></span><span class="orbit-dot dot-two"></span><span class="orbit-dot dot-three"></span><div class="shield"><i></i></div></div>
+        <div class="hero-art" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="orbit orbit-three"></span><span class="orbit-dot dot-one"></span><span class="orbit-dot dot-two"></span><span class="orbit-dot dot-three"></span><span class="brand-icon hero-mark"><i></i></span></div>
         <div class="hero-body">
           <span class="demo-badge"><i></i> Local demo</span>
           <h1 id="page-title">Subscriptions</h1>
@@ -47,8 +48,19 @@
         <div class="section-header"><div><h2 id="activity-title">Recent activity</h2><p>Simulated charges, refunds, and new authorizations.</p></div></div>
         <div id="activity-list"></div>
       </section>
-      <footer>Safe Subscription · Dashboard activity is simulated. Use Preprod wallet for real testnet transactions.</footer>
     </main>
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <a class="brand" href="./" aria-label="Safe Subscription home"><span class="brand-icon" aria-hidden="true"><i></i></span><span>Safe <span class="brand-weight">Subscription</span></span></a>
+          <span class="footer-credit">© 2026 · Developed by <strong>Walter Liendo</strong></span>
+        </div>
+        <nav class="footer-links" aria-label="Project links">
+          <a href="https://github.com/Walter185/safe-subscription/blob/main/docs/local-verification.md">Local test results</a>
+          <a href="https://github.com/Walter185/safe-subscription">GitHub</a>
+        </nav>
+      </div>
+    </footer>
     <dialog id="authorization-dialog" aria-labelledby="dialog-title">
       <form id="authorization-form">
         <div class="dialog-header"><div><h2 id="dialog-title">New authorization</h2><p>Set the terms a provider can charge against.</p></div><button type="button" class="icon-button" aria-label="Close" data-close>×</button></div>
