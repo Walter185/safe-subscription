@@ -27,8 +27,8 @@ export function createProviderLabels(secret) {
 
   function messageFor(claims) {
     return [
-      "Safe Subscription — enable private provider name sync",
-      "This message grants access to provider labels only.",
+      "Safe Subscription — enable private provider names and invoices",
+      "This message gives access to off-chain dashboard data and does not authorize spending.",
       "Site: " + claims.origin,
       "Preprod address: " + claims.address,
       "Challenge: " + claims.nonce,
@@ -55,7 +55,15 @@ export function createProviderLabels(secret) {
     return response;
   }
 
-  return async function run(action, body, origin) {
+  function requireWalletSession(body, origin) {
+    const { owner } = claimsFor(body.session, "dashboard-session", origin);
+    if (typeof body.address !== "string" || body.address.length > 120 || subscriptionPaymentKey(body.address) !== owner) {
+      throw new Error("The signed session belongs to a different Lace account.");
+    }
+    return owner;
+  }
+
+  async function run(action, body, origin) {
     if (!providerLabelsConfigured()) throw new Error("Provider name sync is not configured.");
     if (!origin) throw new Error("A trusted site origin is required.");
     if (action === "labels-challenge") {
@@ -84,12 +92,9 @@ export function createProviderLabels(secret) {
       void request("wallet_label_challenges?" + new URLSearchParams({
         expires_at: "lt." + new Date().toISOString(),
       }), { method: "DELETE" }).catch(() => {});
-      return { session: issue({ purpose: "session", owner: claims.owner, origin, expires: Date.now() + 3_600_000 }) };
+      return { session: issue({ purpose: "dashboard-session", owner: claims.owner, origin, expires: Date.now() + 3_600_000 }) };
     }
-    const { owner } = claimsFor(body.session, "session", origin);
-    if (typeof body.address !== "string" || body.address.length > 120 || subscriptionPaymentKey(body.address) !== owner) {
-      throw new Error("The provider name session belongs to a different Lace account.");
-    }
+    const owner = requireWalletSession(body, origin);
     if (action === "labels-list") {
       const params = new URLSearchParams({ owner_key: "eq." + owner, select: "provider_address,label" });
       return (await request("wallet_provider_labels?" + params)).json();
@@ -106,5 +111,6 @@ export function createProviderLabels(secret) {
       body: JSON.stringify({ owner_key: owner, provider_address: body.provider, label }),
     });
     return { saved: true };
-  };
+  }
+  return { run, request, requireWalletSession };
 }

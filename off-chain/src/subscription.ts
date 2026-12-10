@@ -123,7 +123,7 @@ export class SubscriptionContract {
     ], { payer: wallet });
   }
 
-  async collect(wallet: TxWallet, utxo: UTxO, amount: number) {
+  async collect(wallet: TxWallet, utxo: UTxO, amount: number, expectedPeriod?: number) {
     const { terms, lastPaidPeriod, balance } = this.read(utxo);
     if (!Number.isSafeInteger(amount) || amount < terms.minimum || amount > terms.maximum) {
       throw new Error("The charge is outside the approved price range.");
@@ -131,6 +131,7 @@ export class SubscriptionContract {
     if (amount >= balance) throw new Error("The prepaid balance must cover the charge and the continuing output.");
     const now = await chainTime(this.input.provider);
     const period = Math.floor((now - terms.startsAt) / terms.periodLength);
+    if (expectedPeriod !== undefined && period !== expectedPeriod) throw new Error("This invoice is for another billing period.");
     if (now < terms.startsAt || now >= terms.expiresAt) throw new Error("The authorization is outside its active term.");
     if (period <= lastPaidPeriod) throw new Error("The provider already collected in this billing period.");
     const end = Math.min(terms.startsAt + (period + 1) * terms.periodLength, terms.expiresAt, now + 180_000);

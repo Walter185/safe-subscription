@@ -87,7 +87,9 @@ async function preprodRequest(request, response, action) {
       return;
     }
     const body = await readBody(request);
-    if (action === "labels-list" || action === "labels-save") body.session = providerLabelSession(request.headers.cookie);
+    if (action === "labels-list" || action === "labels-save" || action.startsWith("invoice-")) {
+      body.session = providerLabelSession(request.headers.cookie);
+    }
     const result = await preprod.run(action, body, "http://" + hostname);
     if (action === "labels-session") {
       response.setHeader("Set-Cookie", providerLabelCookie(result.session, false));

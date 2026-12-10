@@ -38,7 +38,9 @@ export default async function handler(request, response) {
       const { createPreprod } = await import("../../off-chain/preprod.mjs");
       preprod = createPreprod(providerKey, signingSecret);
     }
-    if (action === "labels-list" || action === "labels-save") body.session = providerLabelSession(request.headers.cookie);
+    if (action === "labels-list" || action === "labels-save" || String(action).startsWith("invoice-")) {
+      body.session = providerLabelSession(request.headers.cookie);
+    }
     const result = await preprod.run(action, body, "https://" + request.headers.host);
     if (action === "labels-session") {
       response.setHeader("Set-Cookie", providerLabelCookie(result.session, true));

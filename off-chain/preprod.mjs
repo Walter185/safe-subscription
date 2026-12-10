@@ -1,8 +1,9 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { addWitnesses, BlockfrostProvider, KoiosProvider, TxBuilder } from "@meshsdk/core";
 import { createProviderLabels, providerLabelsConfigured } from "./provider-labels.mjs";
+import { createSubscriptionInvoices } from "./subscription-invoices.mjs";
 import {
-  SubscriptionContract, launchSettings, settingsRefFor, subscriptionPaymentKey,
+  SubscriptionContract, chainTime, launchSettings, settingsRefFor, subscriptionPaymentKey,
 } from "./dist/index.js";
 
 const network = "preprod";
@@ -55,6 +56,7 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
   const builder = new TxBuilder({ network, provider });
   const sign = (payload) => createHmac("sha256", signingSecret).update(payload).digest();
   const runLabels = createProviderLabels(signingSecret);
+  const invoices = createSubscriptionInvoices({ ...runLabels, provider, chainTime });
 
   function contract(deployment) {
     return new SubscriptionContract({ provider, network, settings: settingsRefFor(validateDeployment(deployment), 0) });
@@ -125,7 +127,23 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
         return { height: Number(block.height), slot: Number(block.slot) };
       }
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("The wallet request must be a JSON object.");
-      if (typeof action === "string" && action.startsWith("labels-")) return runLabels(action, body, origin);
+      if (typeof action === "string" && action.startsWith("labels-")) return runLabels.run(action, body, origin);
+      if (action === "invoice-list") return invoices.list(body, origin);
+      if (action === "invoice-issue") return invoices.issue(body, origin, contract(body.deployment), findOutput);
+      if (action === "invoice-pay") {
+        const invoice = await invoices.payable(body, origin);
+        const instance = contract(body.deployment);
+        const reference = { txHash: invoice.subscription_hash, outputIndex: invoice.subscription_index };
+        const { address, wallet } = await readWallet(body.wallet);
+        const output = await findOutput(instance, reference);
+        const { terms } = instance.read(output);
+        if (subscriptionPaymentKey(address) !== invoice.provider_key
+          || subscriptionPaymentKey(terms.provider) !== invoice.provider_key) {
+          throw new Error("Connect the approved provider in Lace.");
+        }
+        const built = await instance.collect(wallet, output, invoice.amount_lovelace, invoice.billing_period);
+        return stage(built, { invoiceId: invoice.id });
+      }
 
       if (action === "submit") {
         const entry = verify(body.id);
@@ -134,6 +152,13 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
         }
         const signed = await addWitnesses(entry.tx, body.witness);
         const txHash = await provider.submitTx(signed);
+        if (entry.result.invoiceId) {
+          try {
+            await invoices.recordPayment(entry.result.invoiceId, txHash);
+          } catch {
+            return { ...entry.result, txHash, receiptPending: true };
+          }
+        }
         return { ...entry.result, txHash };
       }
 

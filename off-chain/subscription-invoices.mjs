@@ -1,0 +1,101 @@
+import { subscriptionPaymentKey } from "./dist/index.js";
+
+export function createSubscriptionInvoices({ request, requireWalletSession, provider, chainTime }) {
+  const table = "subscription_invoices";
+  const url = (params) => table + "?" + new URLSearchParams(params);
+  const currentPeriod = (terms, now) => Math.floor((now - terms.startsAt) / terms.periodLength);
+
+  async function issue(body, origin, instance, findOutput) {
+    const owner = requireWalletSession(body, origin);
+    const { reference, amount } = body;
+    const description = typeof body.description === "string" ? body.description.trim() : "";
+    if (!description || description.length > 120 || !Number.isSafeInteger(amount) || amount < 1) {
+      throw new Error("Enter a description and a positive invoice amount.");
+    }
+    const { terms, lastPaidPeriod, balance } = instance.read(await findOutput(instance, reference));
+    if (owner !== subscriptionPaymentKey(terms.provider)) throw new Error("Only the approved provider can issue this invoice.");
+    const now = await chainTime(provider);
+    const period = currentPeriod(terms, now);
+    if (now < terms.startsAt || now >= terms.expiresAt || period <= lastPaidPeriod) {
+      throw new Error("The current billing period is no longer available.");
+    }
+    if (amount < terms.minimum || amount > terms.maximum || amount >= balance) {
+      throw new Error("The invoice must be within the approved range and leave a prepaid balance.");
+    }
+    const result = await request(url({ on_conflict: "subscription_hash,subscription_index,billing_period" }), {
+      method: "POST",
+      headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
+      body: JSON.stringify({
+        customer_key: subscriptionPaymentKey(terms.customer),
+        provider_key: owner,
+        subscription_hash: reference.txHash,
+        subscription_index: reference.outputIndex,
+        billing_period: period,
+        period_ends_at: new Date(Math.min(terms.expiresAt, terms.startsAt + (period + 1) * terms.periodLength)).toISOString(),
+        description,
+        amount_lovelace: amount,
+      }),
+    });
+    const [invoice] = await result.json();
+    if (!invoice) throw new Error("An invoice already exists for this subscription and billing period.");
+    return { id: invoice.id };
+  }
+
+  async function list(body, origin) {
+    const owner = requireWalletSession(body, origin);
+    const response = await request(url({
+      or: "(customer_key.eq." + owner + ",provider_key.eq." + owner + ")",
+      order: "issued_at.desc",
+      limit: "50",
+    }));
+    let checks = 0;
+    return Promise.all((await response.json()).map(async (row) => {
+      let failed = false;
+      if (row.payment_hash && !row.confirmed_at && checks < 5) {
+        checks++;
+        const tx = await provider.fetchTxInfo(row.payment_hash).catch(() => null);
+        failed = tx?.validContract === false;
+        if (tx?.hash === row.payment_hash && Number(tx.blockHeight) > 0 && tx.validContract === true) {
+          const confirmedAt = new Date().toISOString();
+          await request(url({ id: "eq." + row.id, confirmed_at: "is.null" }), {
+            method: "PATCH",
+            body: JSON.stringify({ confirmed_at: confirmedAt }),
+          });
+          row.confirmed_at = confirmedAt;
+        }
+      }
+      return {
+        id: row.id,
+        description: row.description,
+        amount: row.amount_lovelace,
+        period: row.billing_period + 1,
+        role: row.provider_key === owner ? "Provider" : "Customer",
+        status: row.confirmed_at ? "Paid" : failed ? "Failed" : row.payment_hash ? "Submitted"
+          : Date.parse(row.period_ends_at) <= Date.now() ? "Expired" : "Open",
+        paymentHash: row.payment_hash,
+      };
+    }));
+  }
+
+  async function payable(body, origin) {
+    const owner = requireWalletSession(body, origin);
+    if (typeof body.invoiceId !== "string" || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(body.invoiceId)) {
+      throw new Error("Select a valid invoice.");
+    }
+    const response = await request(url({ id: "eq." + body.invoiceId, provider_key: "eq." + owner }));
+    const [invoice] = await response.json();
+    if (!invoice || invoice.payment_hash || Date.parse(invoice.period_ends_at) <= Date.now()) {
+      throw new Error("This invoice is unavailable for collection.");
+    }
+    return invoice;
+  }
+
+  async function recordPayment(id, hash) {
+    await request(url({ id: "eq." + id, payment_hash: "is.null" }), {
+      method: "PATCH",
+      body: JSON.stringify({ payment_hash: hash }),
+    });
+  }
+
+  return { issue, list, payable, recordPayment };
+}

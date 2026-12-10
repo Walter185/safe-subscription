@@ -14,6 +14,8 @@ For example, a customer approving a 10 ADA subscription might authorize a range 
 
 The provider submits each collection transaction. Prepaid funds bound the total amount that can be collected. Any change to the provider, price range, billing interval, or expiry requires a new authorization funded by the customer.
 
+An optional off-chain invoice records the provider's description and requested amount for the current billing period of an unspent subscription output. It adds no on-chain spending permission. The backend binds the collection transaction to the invoice amount and billing period and records its accepted transaction hash. Both parties can read the invoice through a wallet-verified session, and it is marked paid after the submitted transaction is found in a Preprod block.
+
 ## Validator rules
 
 - Store monetary values in lovelace and timestamps in POSIX milliseconds. Require a positive billing interval, ordered price bounds, and an expiry after the start time.
