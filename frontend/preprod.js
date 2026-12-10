@@ -17,6 +17,7 @@ let providerReady = false;
 let view;
 let walletView = false;
 let portfolioRequest = 0;
+let walletOnly = true;
 let busy = false;
 try {
   deployment = JSON.parse(localStorage.getItem(storageKey));
@@ -42,10 +43,13 @@ function saveDeployment(next) {
 }
 
 function renderDeployment() {
-  const canTransact = !!wallet && providerReady;
+  const canTransact = !walletOnly && !!wallet && providerReady;
   $("preprod-setup").hidden = !canTransact || !!deployment;
   $("preprod-view-switcher").hidden = !canTransact || !deployment;
-  $("preprod-advanced").hidden = !wallet;
+  $("preprod-advanced").hidden = walletOnly || !wallet;
+  $("wallet-session-actions").hidden = !walletOnly || !wallet;
+  $("preprod-config").hidden = walletOnly;
+  if (walletOnly) link.hidden = true;
   $("copy-settings").hidden = !deployment;
   $("replace-settings").hidden = !canTransact || !deployment;
   $("settings-state").textContent = deployment
@@ -67,7 +71,10 @@ function renderWallet() {
   const address = $("lace-address");
   address.textContent = walletAddress ? walletAddress.slice(0, 18) + "…" + walletAddress.slice(-6) : "No wallet connected.";
   address.title = walletAddress ?? "";
-  $("wallet-intro").textContent = wallet ? "Review and sign testnet transactions in Lace." : "Connect Lace to use Cardano test ADA.";
+  $("preprod-title").textContent = walletOnly ? "Preprod wallet" : "Preprod authorizations";
+  $("wallet-intro").textContent = walletOnly
+    ? "Connect Lace to use Cardano test ADA."
+    : "Review and sign testnet transactions in Lace.";
   $("connect-lace").textContent = wallet ? "Reconnect Lace" : "Connect Lace";
   const trigger = $("open-preprod");
   trigger.textContent = wallet ? "Lace connected" : "Connect wallet";
@@ -100,7 +107,7 @@ async function api(action, body) {
   return result;
 }
 
-async function connect(remember = true) {
+async function connect({ closeOnSuccess = false } = {}) {
   wallet = undefined;
   walletAddress = undefined;
   ++portfolioRequest;
@@ -114,10 +121,13 @@ async function connect(remember = true) {
   wallet = candidate;
   walletAddress = address;
   walletView = true;
-  rememberWallet(remember);
+  rememberWallet(true);
   renderWallet();
+  if (closeOnSuccess && dialog.open) {
+    dialog.close();
+    $("open-preprod").focus();
+  }
   await refreshProvider();
-  if (dialog.open) show("Lace connected to a Cardano testnet.");
 }
 
 async function restoreWallet() {
@@ -253,17 +263,21 @@ async function refreshProvider() {
   }
 }
 
-async function openWallet(initialView) {
+async function openWallet(initialView, { connectionOnly = false } = {}) {
+  walletOnly = connectionOnly;
   setView(undefined);
   $("preprod-advanced").open = false;
+  show("");
   dialog.showModal();
   renderWallet();
+  if (walletOnly) return;
   await refreshProvider();
-  if (dialog.open && providerReady && deployment) setView(initialView);
+  if (dialog.open && !walletOnly && providerReady && deployment) setView(initialView);
 }
 
-$("open-preprod").addEventListener("click", () => void openWallet());
+$("open-preprod").addEventListener("click", () => void openWallet(undefined, { connectionOnly: true }));
 $("portfolio-fund").addEventListener("click", () => void openWallet("fund"));
+$("portfolio-manage").addEventListener("click", () => void openWallet("manage"));
 $("portfolio-refresh").addEventListener("click", () => void refreshProvider());
 $("portfolio-demo").addEventListener("click", () => {
   walletView = false;
@@ -279,7 +293,7 @@ $("return-to-wallet").addEventListener("click", () => {
 });
 
 $("close-preprod").addEventListener("click", () => dialog.close());
-$("connect-lace").addEventListener("click", run(() => connect()));
+$("connect-lace").addEventListener("click", run(() => connect({ closeOnSuccess: walletOnly })));
 $("disconnect-lace").addEventListener("click", run(() => {
   wallet = undefined;
   walletAddress = undefined;

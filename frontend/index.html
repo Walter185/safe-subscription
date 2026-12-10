@@ -28,6 +28,7 @@
           </div>
           <div class="wallet-dashboard-actions">
             <button class="button button-primary" id="portfolio-fund" type="button">Fund an authorization</button>
+            <button class="button button-outline" id="portfolio-manage" type="button">Manage</button>
             <button class="button button-outline" id="portfolio-demo" type="button">View demo</button>
           </div>
         </div>
@@ -114,6 +115,10 @@
         <div><h3 id="lace-title">Lace wallet</h3><p class="wallet-meta" id="lace-address">No wallet connected.</p></div>
         <button class="button button-primary" type="button" id="connect-lace">Connect Lace</button>
       </section>
+      <div class="dialog-actions wallet-actions" id="wallet-session-actions" hidden>
+        <button type="button" class="button button-outline" id="copy-lace-address">Copy wallet address</button>
+        <button type="button" class="button button-outline" id="disconnect-lace">Disconnect</button>
+      </div>
       <p class="wallet-message" id="preprod-config"></p>
       <p class="wallet-message" id="preprod-status" role="status"></p>
       <a class="transaction-link" id="preprod-transaction" target="_blank" rel="noopener noreferrer" hidden>View transaction in Preprod explorer</a>
@@ -160,8 +165,6 @@
         <summary>Advanced</summary>
         <p class="wallet-meta" id="settings-state"></p>
         <div class="dialog-actions wallet-actions">
-          <button type="button" class="button button-outline" id="copy-lace-address">Copy wallet address</button>
-          <button type="button" class="button button-outline" id="disconnect-lace">Disconnect</button>
           <button type="button" class="button button-outline" id="copy-settings" hidden>Copy deployment</button>
           <button type="button" class="button button-outline" id="replace-settings" hidden>Launch new Settings</button>
         </div>
