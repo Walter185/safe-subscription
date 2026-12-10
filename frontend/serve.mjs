@@ -27,6 +27,7 @@ const projectId = (process.env.BLOCKFROST_PREPROD_PROJECT_ID ?? "").trim();
 const providerName = process.env.SAFE_SUBSCRIPTION_PREPROD_PROVIDER === "koios" ? "koios" : "blockfrost";
 const preprodConfigured = providerName === "koios" || /^preprod[a-zA-Z0-9]+$/.test(projectId);
 let preprod;
+let sharedDeployment;
 
 function json(response, status, data) {
   response.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
@@ -66,14 +67,15 @@ async function preprodRequest(request, response, action) {
   }
   try {
     if (!preprod) {
-      const { createPreprod } = await import("../off-chain/preprod.mjs").catch(() => {
+      const { createPreprod, defaultPreprodDeployment } = await import("../off-chain/preprod.mjs").catch(() => {
         throw new Error("Build the project with just build before using the Preprod wallet.");
       });
       preprod = createPreprod(projectId, undefined, providerName);
+      sharedDeployment = defaultPreprodDeployment();
     }
     if (isConfig) {
       const { height } = await preprod.run("tip");
-      json(response, 200, { configured: true, provider: providerName, height });
+      json(response, 200, { configured: true, provider: providerName, height, deployment: sharedDeployment });
       return;
     }
     json(response, 200, await preprod.run(action, await readBody(request)));

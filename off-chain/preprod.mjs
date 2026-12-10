@@ -17,6 +17,14 @@ function validateDeployment(deployment) {
   return deployment;
 }
 
+export function defaultPreprodDeployment(value = process.env.SAFE_SUBSCRIPTION_SETTINGS_DEPLOYMENT) {
+  try {
+    return value ? validateDeployment(JSON.parse(value)) : null;
+  } catch {
+    return null;
+  }
+}
+
 class KoiosPreprodProvider extends KoiosProvider {
   constructor() {
     super("preprod");
@@ -118,6 +126,11 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
         const instance = contract(body.deployment);
         const utxo = await findOutput(instance, body.reference);
         return { ...instance.read(utxo), scriptAddress: instance.address };
+      }
+
+      if (action === "portfolio") {
+        const instance = contract(body.deployment);
+        return instance.portfolio(body.address);
       }
 
       if (!["setup", "fund", "collect", "cancel"].includes(action)) throw new Error("Unknown Preprod action.");

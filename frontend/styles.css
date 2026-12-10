@@ -47,6 +47,14 @@ h1, h2, h3, .brand, .metric dd, .chain-nav strong { font-family: Chivo, system-u
 .network i, .demo-badge i { width: 7px; height: 7px; display: block; background: currentColor; border-radius: 50%; }
 .network i { color: var(--accent); }
 .workspace { padding-block: 30px 0; }
+.workspace [hidden] { display: none !important; }
+.wallet-dashboard-heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 19px; }
+.wallet-dashboard-heading h1 { font-size: clamp(2rem, 5vw, 3.3rem); letter-spacing: -.055em; margin: 9px 0 3px; }
+.wallet-dashboard-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wallet-portfolio { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 20px; }
+.wallet-portfolio .authorization-list:not(:empty) { margin-top: 12px; }
+.portfolio-row { grid-template-columns: minmax(0, 1fr) auto; }
+#return-to-wallet { margin-top: 14px; }
 .hero { position: relative; isolation: isolate; overflow: hidden; border-radius: 24px; background: radial-gradient(ellipse at 78% 42%, #195bd6 0%, #0033ad 51%, #061d5b 100%); color: #fff; }
 .hero-body { position: relative; max-width: 630px; padding: 35px 44px 40px; }
 .demo-badge { padding: 6px 11px; color: #e4f4ff; background: #ffffff15; border: 1px solid #ffffff42; }

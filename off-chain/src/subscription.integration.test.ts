@@ -52,6 +52,14 @@ const admin = process.env.YACI_ADMIN_URL?.trim();
     await waitForTx(provider, funding.txHash, contract.address);
     const initial = (await provider.fetchUTxOs(funding.txHash)).find((utxo) => utxo.output.address === contract.address);
     expect(initial).toBeDefined();
+    expect(await contract.portfolio(customer.address)).toMatchObject([{ role: "Customer", balance: 50_000_000 }]);
+    expect(await contract.portfolio(merchant.address)).toMatchObject([{ role: "Provider", balance: 50_000_000 }]);
+    const unrelated = new MeshWallet({
+      networkId: 0,
+      key: { type: "mnemonic", words: MeshWallet.brew() as string[] },
+    });
+    await unrelated.init();
+    expect(await contract.portfolio(await unrelated.getChangeAddress())).toEqual([]);
     await expect(contract.collect(merchant.wallet, initial!, 11_500_000)).rejects.toThrow("price range");
     const collection = await contract.collect(merchant.wallet, initial!, 10_500_000);
     await collection.sign();

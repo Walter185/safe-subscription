@@ -11,7 +11,11 @@ export default async function handler(request, response) {
   }
   const action = request.query.action;
   if (action === "config" && request.method === "GET") {
-    return response.status(200).json({ configured });
+    if (!configured || !process.env.SAFE_SUBSCRIPTION_SETTINGS_DEPLOYMENT) {
+      return response.status(200).json({ configured });
+    }
+    const { defaultPreprodDeployment } = await import("../../off-chain/preprod.mjs");
+    return response.status(200).json({ configured, deployment: defaultPreprodDeployment() });
   }
   if (request.method !== "POST" || !request.headers["content-type"]?.startsWith("application/json")) {
     return response.status(405).json({ error: "Use a JSON POST request." });

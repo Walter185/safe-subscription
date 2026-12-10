@@ -19,6 +19,25 @@
       </div>
     </header>
     <main class="workspace">
+      <section class="wallet-dashboard" id="wallet-dashboard" aria-labelledby="wallet-dashboard-title" hidden>
+        <div class="wallet-dashboard-heading">
+          <div>
+            <span class="network"><i></i> Cardano Preprod</span>
+            <h1 id="wallet-dashboard-title">Wallet authorizations</h1>
+            <p id="portfolio-address" class="wallet-meta"></p>
+          </div>
+          <div class="wallet-dashboard-actions">
+            <button class="button button-primary" id="portfolio-fund" type="button">Fund an authorization</button>
+            <button class="button button-outline" id="portfolio-demo" type="button">View demo</button>
+          </div>
+        </div>
+        <section class="wallet-portfolio" aria-labelledby="portfolio-title">
+          <div class="section-header"><h2 id="portfolio-title">Your on-chain authorizations</h2><button class="button button-outline" id="portfolio-refresh" type="button">Refresh</button></div>
+          <p class="wallet-meta" id="portfolio-status" role="status"></p>
+          <div id="portfolio-list" class="authorization-list"></div>
+        </section>
+      </section>
+      <div id="demo-dashboard">
       <section class="hero" aria-labelledby="page-title">
         <div class="hero-art" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="orbit orbit-three"></span><span class="orbit-dot dot-one"></span><span class="orbit-dot dot-two"></span><span class="orbit-dot dot-three"></span><span class="brand-icon hero-mark"><i></i></span></div>
         <div class="hero-body">
@@ -49,6 +68,8 @@
         <div class="section-header"><div><h2 id="activity-title">Recent activity</h2><p>Simulated charges, refunds, and new authorizations.</p></div></div>
         <div id="activity-list"></div>
       </section>
+      <button class="button button-outline" id="return-to-wallet" type="button" hidden>Back to wallet authorizations</button>
+      </div>
     </main>
     <footer class="site-footer">
       <div class="footer-inner">

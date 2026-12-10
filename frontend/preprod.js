@@ -15,6 +15,8 @@ let walletAddress;
 let deployment;
 let providerReady = false;
 let view;
+let walletView = false;
+let portfolioRequest = 0;
 let busy = false;
 try {
   deployment = JSON.parse(localStorage.getItem(storageKey));
@@ -36,6 +38,7 @@ function saveDeployment(next) {
     // The deployment remains available in this browser session.
   }
   renderDeployment();
+  void refreshPortfolio();
 }
 
 function renderDeployment() {
@@ -71,6 +74,7 @@ function renderWallet() {
   trigger.classList.toggle("button-outline", !!wallet);
   trigger.classList.toggle("button-primary", !wallet);
   renderDeployment();
+  renderDashboardMode();
 }
 
 function rememberWallet(connected) {
@@ -99,6 +103,8 @@ async function api(action, body) {
 async function connect(remember = true) {
   wallet = undefined;
   walletAddress = undefined;
+  ++portfolioRequest;
+  $("portfolio-list").replaceChildren();
   renderWallet();
   if (!globalThis.cardano?.lace?.enable) throw new Error("Open this page in a browser with Lace installed and unlocked.");
   const candidate = await globalThis.cardano.lace.enable();
@@ -107,8 +113,10 @@ async function connect(remember = true) {
   if (!isPaymentAddress(address)) throw new Error("Use a Lace testnet address controlled by a payment key.");
   wallet = candidate;
   walletAddress = address;
+  walletView = true;
   rememberWallet(remember);
   renderWallet();
+  await refreshProvider();
   if (dialog.open) show("Lace connected to a Cardano testnet.");
 }
 
@@ -131,6 +139,64 @@ function amount(value) {
 }
 
 const ada = (lovelace) => amountFormat.format(lovelace / 1_000_000) + " tADA";
+
+function renderDashboardMode() {
+  const visible = !!walletAddress && walletView;
+  $("wallet-dashboard").hidden = !visible;
+  $("demo-dashboard").hidden = visible;
+  $("return-to-wallet").hidden = !walletAddress || visible;
+  $("portfolio-address").textContent = walletAddress ? $("lace-address").textContent : "";
+  $("portfolio-address").title = walletAddress ?? "";
+}
+
+async function refreshPortfolio() {
+  const request = ++portfolioRequest;
+  const list = $("portfolio-list");
+  const message = $("portfolio-status");
+  if (!walletAddress || !walletView) return;
+  list.replaceChildren();
+  if (!providerReady) {
+    message.textContent = "Preprod is unavailable on this deployment.";
+    return;
+  }
+  if (!deployment) {
+    message.textContent = "Launch or import the protocol settings to load your authorizations.";
+    return;
+  }
+  message.textContent = "Loading authorizations for this wallet…";
+  try {
+    const entries = await api("portfolio", { deployment, address: walletAddress });
+    if (request !== portfolioRequest) return;
+    message.textContent = entries.length ? "" : "This wallet has no unspent authorizations on this contract.";
+    for (const entry of entries) {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "authorization portfolio-row";
+      const heading = document.createElement("span");
+      const title = document.createElement("strong");
+      title.className = "provider-name";
+      title.textContent = entry.role;
+      const reference = document.createElement("span");
+      reference.className = "row-period";
+      reference.textContent = entry.reference.txHash.slice(0, 10) + "…" + entry.reference.txHash.slice(-6) + "#" + entry.reference.outputIndex;
+      heading.append(title, reference);
+      const balance = document.createElement("span");
+      balance.className = "row-cap";
+      balance.textContent = ada(entry.balance);
+      const label = document.createElement("small");
+      label.textContent = "Prepaid balance";
+      balance.append(label);
+      row.append(heading, balance);
+      row.addEventListener("click", () => {
+        setReference(entry.reference);
+        void openWallet("manage");
+      });
+      list.append(row);
+    }
+  } catch (error) {
+    if (request === portfolioRequest) message.textContent = error.message;
+  }
+}
 
 async function transact(action, data) {
   if (!wallet) throw new Error("Connect Lace first.");
@@ -167,14 +233,11 @@ function run(work) {
   };
 }
 
-$("open-preprod").addEventListener("click", async () => {
-  setView(undefined);
-  $("preprod-advanced").open = false;
-  dialog.showModal();
-  renderWallet();
+async function refreshProvider() {
   try {
     const config = await api("config");
     providerReady = config.configured;
+    if (!deployment && config.deployment) saveDeployment(config.deployment);
     const providerStatus = config.provider === "koios"
       ? "Preprod connected via Koios."
       : "Preprod provider configured.";
@@ -186,7 +249,33 @@ $("open-preprod").addEventListener("click", async () => {
     $("preprod-config").textContent = error.message;
   } finally {
     renderDeployment();
+    void refreshPortfolio();
   }
+}
+
+async function openWallet(initialView) {
+  setView(undefined);
+  $("preprod-advanced").open = false;
+  dialog.showModal();
+  renderWallet();
+  await refreshProvider();
+  if (dialog.open && providerReady && deployment) setView(initialView);
+}
+
+$("open-preprod").addEventListener("click", () => void openWallet());
+$("portfolio-fund").addEventListener("click", () => void openWallet("fund"));
+$("portfolio-refresh").addEventListener("click", () => void refreshProvider());
+$("portfolio-demo").addEventListener("click", () => {
+  walletView = false;
+  ++portfolioRequest;
+  renderDashboardMode();
+  $("return-to-wallet").focus();
+});
+$("return-to-wallet").addEventListener("click", () => {
+  walletView = true;
+  renderDashboardMode();
+  void refreshPortfolio();
+  $("portfolio-refresh").focus();
 });
 
 $("close-preprod").addEventListener("click", () => dialog.close());
@@ -194,6 +283,9 @@ $("connect-lace").addEventListener("click", run(() => connect()));
 $("disconnect-lace").addEventListener("click", run(() => {
   wallet = undefined;
   walletAddress = undefined;
+  walletView = false;
+  ++portfolioRequest;
+  $("portfolio-list").replaceChildren();
   rememberWallet(false);
   renderWallet();
   show("Wallet disconnected.");
@@ -259,6 +351,7 @@ $("preprod-fund").addEventListener("submit", run(async (event) => {
   setReference(result);
   setView("manage");
   show("Authorization submitted. Wait for confirmation before collecting or cancelling.");
+  void refreshPortfolio();
 }));
 
 void restoreWallet();
@@ -285,4 +378,5 @@ manage.addEventListener("submit", run(async (event) => {
   if (action === "collect") setReference(result);
   else $("preprod-details").textContent = "Cancellation submitted for the selected authorization.";
   show(action === "collect" ? "Charge submitted. Use the new output reference after confirmation." : "Cancellation submitted.");
+  void refreshPortfolio();
 }));

@@ -167,4 +167,23 @@ export class SubscriptionContract {
     if (utxo.output.address !== this.address) throw new Error("The output is not at this subscription validator.");
     return readSubscription(utxo);
   }
+
+  async portfolio(address: string) {
+    const paymentKey = subscriptionPaymentKey(address);
+    const outputs = await this.input.provider.fetchAddressUTxOs(this.address);
+    const entries = outputs.flatMap((utxo) => {
+      try {
+        const state = this.read(utxo);
+        const customer = subscriptionPaymentKey(state.terms.customer) === paymentKey;
+        const provider = subscriptionPaymentKey(state.terms.provider) === paymentKey;
+        if (!customer && !provider) return [];
+        const role = customer && provider ? "Customer and provider" : customer ? "Customer" : "Provider";
+        return [{ ...state, role, reference: utxo.input }];
+      } catch {
+        // Anyone can send unrelated outputs to a script address.
+        return [];
+      }
+    });
+    return entries.sort((left, right) => right.terms.startsAt - left.terms.startsAt);
+  }
 }
