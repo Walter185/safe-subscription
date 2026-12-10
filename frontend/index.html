@@ -15,7 +15,13 @@
       <div class="topbar-inner">
         <a class="brand" href="./" aria-label="Safe Subscription home"><span class="brand-icon" aria-hidden="true"><i></i></span><span>Safe <span class="brand-weight">Subscription</span></span></a>
         <nav class="chain-nav" aria-label="Blockchain"><a href="https://cardano.org/" target="_blank" rel="noopener noreferrer"><span>Built on</span><strong>Cardano</strong></a></nav>
-        <button class="button button-primary wallet-trigger" id="open-preprod" type="button">Connect wallet</button>
+        <div class="header-wallet">
+          <button class="button button-primary wallet-trigger" id="open-preprod" type="button">
+            <span id="header-wallet-label">Connect wallet</span>
+            <span id="header-wallet-address" class="header-wallet-address" hidden></span>
+          </button>
+          <button class="button button-outline header-wallet-disconnect" id="header-disconnect-lace" type="button" hidden>Disconnect</button>
+        </div>
       </div>
     </header>
     <main class="workspace">

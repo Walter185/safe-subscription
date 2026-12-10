@@ -41,7 +41,20 @@ h1, h2, h3, .brand, .metric dd, .chain-nav strong { font-family: Chivo, system-u
 .chain-nav a { color: var(--accent); text-decoration: none; display: grid; justify-items: center; gap: 1px; }
 .chain-nav span { color: var(--muted); font-size: .72rem; line-height: 1.2; font-weight: 700; }
 .chain-nav strong { font-size: 1.72rem; letter-spacing: -.055em; line-height: .96; font-weight: 800; }
-.topbar-inner > .wallet-trigger { justify-self: end; }
+.header-wallet { display: flex; align-items: center; justify-self: end; gap: 8px; }
+.header-wallet [hidden] { display: none; }
+.header-wallet .wallet-trigger.button-outline { display: grid; gap: 3px; justify-items: start; text-align: left; }
+.wallet-trigger.button-outline #header-wallet-label::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: #25804b;
+  vertical-align: 2px;
+}
+.header-wallet-address { font: .72rem ui-monospace, monospace; color: var(--muted); white-space: nowrap; }
 .network, .demo-badge { display: inline-flex; align-items: center; gap: 7px; border-radius: 999px; font-size: .81rem; font-weight: 700; white-space: nowrap; }
 .network { padding: 8px 12px; border: 1px solid var(--line); color: var(--muted); }
 .network i, .demo-badge i { width: 7px; height: 7px; display: block; background: currentColor; border-radius: 50%; }
@@ -186,7 +199,8 @@ input, select { border: 1px solid #cddbf0; color: var(--ink); background: #fff; 
   .topbar-inner { min-height: 63px; gap: 6px; }
   .topbar .brand { gap: 6px; font-size: .89rem; }
   .topbar .brand-icon { width: 30px; }
-  .topbar .wallet-trigger { font-size: .74rem; padding-inline: 7px; }
+  .topbar .header-wallet .button { font-size: .74rem; padding-inline: 9px; }
+  .header-wallet:has(.header-wallet-disconnect:not([hidden])) { grid-column: 1 / -1; justify-self: stretch; justify-content: space-between; padding-block-end: 8px; }
   .chain-nav strong { font-size: 1.14rem; }
   .chain-nav span { font-size: .64rem; }
   .network { font-size: .72rem; padding: 6px 8px; }

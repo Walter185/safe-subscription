@@ -77,7 +77,12 @@ function renderWallet() {
     : "Review and sign testnet transactions in Lace.";
   $("connect-lace").textContent = wallet ? "Reconnect Lace" : "Connect Lace";
   const trigger = $("open-preprod");
-  trigger.textContent = wallet ? "Lace connected" : "Connect wallet";
+  $("header-wallet-label").textContent = wallet ? "Lace connected" : "Connect wallet";
+  const headerAddress = $("header-wallet-address");
+  headerAddress.textContent = walletAddress ? address.textContent : "";
+  headerAddress.hidden = !wallet;
+  trigger.title = walletAddress ?? "";
+  $("header-disconnect-lace").hidden = !wallet;
   trigger.classList.toggle("button-outline", !!wallet);
   trigger.classList.toggle("button-primary", !wallet);
   renderDeployment();
@@ -126,6 +131,8 @@ async function connect({ closeOnSuccess = false } = {}) {
   if (closeOnSuccess && dialog.open) {
     dialog.close();
     $("open-preprod").focus();
+    void refreshProvider();
+    return;
   }
   await refreshProvider();
 }
@@ -294,17 +301,23 @@ $("return-to-wallet").addEventListener("click", () => {
 
 $("close-preprod").addEventListener("click", () => dialog.close());
 $("connect-lace").addEventListener("click", run(() => connect({ closeOnSuccess: walletOnly })));
-$("disconnect-lace").addEventListener("click", run(() => {
+function disconnectWallet() {
+  if (busy) return;
   wallet = undefined;
   walletAddress = undefined;
   walletView = false;
   ++portfolioRequest;
   $("portfolio-list").replaceChildren();
+  manage.reset();
+  link.hidden = true;
+  link.removeAttribute("href");
   rememberWallet(false);
   renderWallet();
-  show("Wallet disconnected.");
-  $("connect-lace").focus();
-}));
+  show("");
+  (dialog.open ? $("connect-lace") : $("open-preprod")).focus();
+}
+$("disconnect-lace").addEventListener("click", disconnectWallet);
+$("header-disconnect-lace").addEventListener("click", disconnectWallet);
 $("copy-lace-address").addEventListener("click", run(async () => {
   if (!walletAddress) throw new Error("Connect Lace first.");
   await navigator.clipboard.writeText(walletAddress);
