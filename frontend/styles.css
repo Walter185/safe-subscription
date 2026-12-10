@@ -119,6 +119,9 @@ h1, h2, h3, .brand, .metric dd, .chain-nav strong { font-family: Chivo, system-u
 .metric dt { color: var(--muted); font-weight: 600; font-size: .86rem; }
 .metric dd { font-size: clamp(1.4rem, 3vw, 2rem); font-weight: 800; letter-spacing: -.06em; margin-top: 3px; overflow-wrap: anywhere; }
 .metric dd small { font-size: .75rem; letter-spacing: 0; color: var(--muted); }
+.wallet-metrics { margin-block: 0 18px; }
+.wallet-metrics .metric > small { display: block; margin-top: 4px; color: var(--muted); font-size: .76rem; }
+.wallet-metrics .metric:first-child { border-color: #5477b9; }
 .dashboard { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .section-header { display: flex; align-items: start; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
 .section-header h2, .detail h2, .dialog-header h2 { letter-spacing: -.045em; font-size: 1.4rem; }
@@ -239,6 +242,9 @@ input, select { border: 1px solid var(--line); color: var(--ink); background: va
   .metric dt { font-size: .72rem; }
   .metric dd { font-size: 1.15rem; }
   .metric dd small { font-size: .65rem; }
+  .wallet-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block-end: 14px; }
+  .wallet-metrics .metric:first-child { grid-column: 1 / -1; }
+  .wallet-metrics .metric { padding: 10px 12px; }
   .detail, .activity { padding: 14px; }
   .ledger .section-header { flex-wrap: wrap; }
   #preprod-fund .field-grid { grid-template-columns: 1fr; }

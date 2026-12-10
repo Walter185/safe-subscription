@@ -132,6 +132,8 @@ async function api(action, body) {
 }
 
 async function connect({ closeOnSuccess = false, newSubscription = false } = {}) {
+  $("portfolio-wallet-balance").textContent = "—";
+  updatePortfolioMetrics();
   ++invoiceRequest;
   $("invoice-list").replaceChildren();
   $("invoice-status").textContent = "";
@@ -215,6 +217,49 @@ function amount(value) {
 
 const ada = (lovelace) => amountFormat.format(lovelace / 1_000_000) + " tADA";
 
+function walletLovelace(cbor) {
+  // A Cardano value is a coin or [coin, multiasset]. Read only the ADA amount.
+  if (typeof cbor !== "string" || !/^(?:[0-9a-f]{2})+$/i.test(cbor)) throw new Error("Invalid wallet balance.");
+  const array = /^(82|9f)/i.test(cbor);
+  const offset = array ? 2 : 0;
+  const initial = Number.parseInt(cbor.slice(offset, offset + 2), 16);
+  if (initial < 24) {
+    if (!array && cbor.length !== 2) throw new Error("Invalid wallet balance.");
+    return initial;
+  }
+  const bytes = { 24: 1, 25: 2, 26: 4, 27: 8 }[initial];
+  const end = offset + 2 + 2 * bytes;
+  const value = Number.parseInt(cbor.slice(offset + 2, end), 16);
+  if (!bytes || cbor.length < end || (!array && cbor.length !== end) || !Number.isSafeInteger(value)) {
+    throw new Error("Invalid wallet balance.");
+  }
+  return value;
+}
+
+async function refreshWalletBalance(request, activeWallet, address) {
+  try {
+    if (!activeWallet?.getBalance || toTestnetAddress(await activeWallet.getChangeAddress()) !== address) {
+      throw new Error("Reconnect Lace to check its balance.");
+    }
+    const balance = walletLovelace(await activeWallet.getBalance());
+    if (request === portfolioRequest && activeWallet === wallet) {
+      $("portfolio-wallet-balance").textContent = ada(balance);
+    }
+  } catch {
+    if (request === portfolioRequest) $("portfolio-wallet-balance").textContent = "Unavailable";
+  }
+}
+
+function updatePortfolioMetrics(entries) {
+  const now = Date.now();
+  $("portfolio-prepaid-balance").textContent = entries
+    ? ada(entries.reduce((total, entry) => total + (entry.role === "Provider" ? 0 : entry.balance), 0))
+    : "—";
+  $("portfolio-active-count").textContent = entries
+    ? entries.filter(({ terms }) => terms && terms.startsAt <= now && now < terms.expiresAt).length
+    : "—";
+}
+
 function providerLabelKey(customer, provider) {
   return "safe-subscription-provider-label:" + customer + ":" + provider;
 }
@@ -291,6 +336,9 @@ async function refreshPortfolio() {
   const list = $("portfolio-list");
   const message = $("portfolio-status");
   if (!walletAddress || demoView) return;
+  $("portfolio-wallet-balance").textContent = "—";
+  updatePortfolioMetrics();
+  void refreshWalletBalance(request, wallet, walletAddress);
   void refreshInvoices();
   list.replaceChildren();
   if (!providerReady) {
@@ -305,6 +353,7 @@ async function refreshPortfolio() {
   try {
     const entries = await api("portfolio", { deployment, address: walletAddress });
     if (request !== portfolioRequest) return;
+    updatePortfolioMetrics(entries);
     message.textContent = entries.length ? "" : "This wallet has no unspent authorizations on this contract.";
     const submission = $("portfolio-submission");
     if (!submission.hidden && entries.some((entry) =>
@@ -329,6 +378,15 @@ async function refreshPortfolio() {
         ? entry.role + " · " + (Date.now() < entry.terms.expiresAt ? "Active" : "Expired") + " · " + ada(entry.terms.minimum) + "–" + ada(entry.terms.maximum)
         : entry.reference.txHash.slice(0, 10) + "…" + entry.reference.txHash.slice(-6) + "#" + entry.reference.outputIndex;
       heading.append(title, reference);
+      if (entry.terms) {
+        const schedule = document.createElement("span");
+        schedule.className = "row-period";
+        const days = entry.terms.periodLength / 86_400_000;
+        const periods = (entry.terms.expiresAt - entry.terms.startsAt) / entry.terms.periodLength;
+        schedule.textContent = (days === 1 ? "Daily" : "Every " + days + " days") + " · "
+          + (entry.lastPaidPeriod < 0 ? "No charges yet" : "Last paid period " + (entry.lastPaidPeriod + 1) + " of " + periods);
+        heading.append(schedule);
+      }
       const balance = document.createElement("span");
       balance.className = "row-cap";
       balance.textContent = ada(entry.balance);
