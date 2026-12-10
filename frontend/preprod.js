@@ -21,6 +21,7 @@ let view;
 let demoView = false;
 let portfolioRequest = 0;
 let walletOnly = true;
+let continueToSubscription = false;
 let busy = false;
 let editReference;
 let noticeShown = false;
@@ -122,7 +123,7 @@ async function api(action, body) {
   return result;
 }
 
-async function connect({ closeOnSuccess = false } = {}) {
+async function connect({ closeOnSuccess = false, newSubscription = false } = {}) {
   wallet = undefined;
   walletAddress = undefined;
   ++portfolioRequest;
@@ -141,13 +142,18 @@ async function connect({ closeOnSuccess = false } = {}) {
   if (closeOnSuccess && dialog.open) {
     dialog.close();
     $("open-preprod").focus();
-    void refreshProvider().then(showPreprodWelcome);
+    void refreshProvider().then(async () => {
+      await showPreprodWelcome(newSubscription);
+      if (newSubscription && wallet === candidate && !dialog.open) {
+        await openWallet("fund");
+      }
+    });
     return;
   }
   await refreshProvider();
 }
 
-async function showPreprodWelcome() {
+async function showPreprodWelcome(newSubscription = false) {
   if (!wallet || !providerReady || dialog.open || noticeShown || !globalThis.Swal) return;
   try {
     if (localStorage.getItem(noticeKey)) return;
@@ -162,7 +168,7 @@ async function showPreprodWelcome() {
     text: deployment
       ? "The project Settings are already deployed. Create and manage test subscriptions from Home."
       : "Launch the shared Settings once for this deployment. Lace will ask you to approve a testnet transaction.",
-    confirmButtonText: deployment ? "Go to Home" : "Launch Settings",
+    confirmButtonText: deployment ? (newSubscription ? "Continue" : "Go to Home") : "Launch Settings",
     showCancelButton: !deployment,
     cancelButtonText: "Later",
   });
@@ -332,8 +338,9 @@ async function refreshProvider() {
   }
 }
 
-async function openWallet(initialView, { connectionOnly = false } = {}) {
+async function openWallet(initialView, { connectionOnly = false, newSubscription = false } = {}) {
   walletOnly = connectionOnly;
+  continueToSubscription = newSubscription;
   setView(undefined);
   $("preprod-advanced").open = false;
   show("");
@@ -365,12 +372,20 @@ function openEdit(entry) {
 }
 
 $("open-preprod").addEventListener("click", () => void openWallet(undefined, { connectionOnly: true }));
-$("portfolio-fund").addEventListener("click", () => {
+function startSubscription() {
   editReference = undefined;
   fund.reset();
   createButton.disabled = false;
+  if (!wallet) {
+    void openWallet(undefined, { connectionOnly: true, newSubscription: true });
+    return;
+  }
+  demoView = false;
+  renderDashboardMode();
   void openWallet("fund");
-});
+}
+$("portfolio-fund").addEventListener("click", startSubscription);
+$("demo-new-subscription").addEventListener("click", startSubscription);
 $("portfolio-refresh").addEventListener("click", () => void refreshProvider());
 for (const control of document.querySelectorAll("[data-home]")) {
   control.addEventListener("click", (event) => {
@@ -398,7 +413,10 @@ $("return-to-wallet").addEventListener("click", () => {
 });
 
 $("close-preprod").addEventListener("click", () => dialog.close());
-$("connect-lace").addEventListener("click", run(() => connect({ closeOnSuccess: walletOnly })));
+$("connect-lace").addEventListener("click", run(() => connect({
+  closeOnSuccess: walletOnly,
+  newSubscription: continueToSubscription,
+})));
 function disconnectWallet() {
   if (busy) return;
   wallet = undefined;
