@@ -173,7 +173,8 @@
             <label>Output index<input name="index" type="number" min="0" max="65535" step="1" value="0" required></label>
           </div>
           <p class="wallet-meta" id="preprod-details"></p>
-          <label>Collect amount (tADA)<input name="amount" type="number" min="0.000001" step="0.000001" value="10.5"></label>
+          <p class="wallet-message" id="preprod-terms"></p>
+          <label id="collect-amount-field" hidden>Collect amount (tADA)<input name="amount" type="number" min="0.000001" step="0.000001"></label>
           <div class="dialog-actions wallet-actions">
             <button class="button button-outline" type="submit" name="action" value="inspect">Inspect</button>
             <button class="button button-primary" id="collect-subscription" type="submit" name="action" value="collect">Collect with Lace</button>

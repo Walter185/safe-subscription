@@ -316,6 +316,9 @@ async function refreshPortfolio() {
       }
       async function openDetails() {
         setReference(entry.reference);
+        $("collect-amount-field").hidden = !provider;
+        manage.elements.amount.value = provider && entry.terms ? entry.terms.minimum / 1_000_000 : "";
+        if (entry.terms) renderSubscriptionTerms(entry);
         $("collect-subscription").hidden = !provider;
         $("cancel-subscription").hidden = !customer;
         await openWallet("manage");
@@ -545,6 +548,20 @@ function setReference(result) {
   manage.elements.hash.value = result.txHash;
   manage.elements.index.value = result.outputIndex;
   $("preprod-details").textContent = "Output reference: " + result.txHash + "#" + result.outputIndex;
+  $("preprod-terms").textContent = "";
+}
+
+function renderSubscriptionTerms({ terms, lastPaidPeriod, balance }) {
+  const name = providerLabel(terms);
+  const days = terms.periodLength / 86_400_000;
+  const periods = (terms.expiresAt - terms.startsAt) / terms.periodLength;
+  const schedule = Number.isInteger(periods) && Number.isInteger(days) && days > 0
+    ? " · " + periods + " billing periods (" + (days === 1 ? "daily" : "every " + days + " days") + ")"
+    : "";
+  $("preprod-terms").textContent = "Provider: " + (name ? name + " (" + terms.provider + ")" : terms.provider)
+    + " · Prepaid balance: " + ada(balance)
+    + " · Approved range: " + ada(terms.minimum) + "–" + ada(terms.maximum) + schedule
+    + (lastPaidPeriod < 0 ? " · No period charged yet." : " · Last collected period: " + (lastPaidPeriod + 1) + ".");
 }
 
 fund.addEventListener("submit", run(async (event) => {
@@ -620,11 +637,8 @@ manage.addEventListener("submit", run(async (event) => {
   const reference = { txHash: fields.get("hash").toLowerCase(), outputIndex: Number(fields.get("index")) };
   if (action === "inspect") {
     const result = await api(action, { deployment, reference });
-    const { terms, lastPaidPeriod, balance } = result;
-    const name = providerLabel(terms);
-    $("preprod-details").textContent = "Provider: " + (name ? name + " (" + terms.provider + ")" : terms.provider) + " · " + ada(balance)
-      + " available · Approved range: " + ada(terms.minimum) + "–" + ada(terms.maximum)
-      + (lastPaidPeriod < 0 ? " · No period charged yet." : " · Last collected period: " + (lastPaidPeriod + 1) + ".");
+    const { terms, balance } = result;
+    renderSubscriptionTerms(result);
     show("Unspent subscription output confirmed on Preprod.");
     if (Date.now() < terms.expiresAt) {
       showBalanceAlert({ name: "This authorization", balance, minimum: terms.minimum, maximum: terms.maximum }, dialog);
@@ -645,7 +659,7 @@ manage.addEventListener("submit", run(async (event) => {
   }
   const result = await transact(action, data);
   if (action === "collect") setReference(result);
-  else $("preprod-details").textContent = "Cancellation submitted for the selected authorization.";
+  else $("preprod-terms").textContent = "Cancellation submitted for the selected authorization.";
   show(action === "collect" ? "Charge submitted. Use the new output reference after confirmation." : "Cancellation submitted.");
   void refreshPortfolio();
 }));
