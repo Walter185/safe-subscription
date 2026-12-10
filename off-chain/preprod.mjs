@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { addWitnesses, BlockfrostProvider, TxBuilder } from "@meshsdk/core";
+import { addWitnesses, BlockfrostProvider, KoiosProvider, TxBuilder } from "@meshsdk/core";
 import {
   SubscriptionContract, launchSettings, settingsRefFor, subscriptionPaymentKey,
 } from "./dist/index.js";
@@ -17,11 +17,24 @@ function validateDeployment(deployment) {
   return deployment;
 }
 
-export function createPreprod(projectId, signingSecret = randomBytes(32)) {
-  if (!/^preprod[a-zA-Z0-9]+$/.test(projectId)) {
+class KoiosPreprodProvider extends KoiosProvider {
+  constructor() {
+    super("preprod");
+  }
+
+  async get(path) {
+    if (path !== "blocks/latest") return super.get(path);
+    const [tip] = await super.get("tip");
+    if (!Number.isSafeInteger(tip?.block_time)) throw new Error("Koios did not return a Preprod block time.");
+    return { time: tip.block_time, height: tip.block_no, slot: tip.abs_slot };
+  }
+}
+
+export function createPreprod(projectId, signingSecret = randomBytes(32), providerName = "blockfrost") {
+  if (providerName !== "koios" && !/^preprod[a-zA-Z0-9]+$/.test(projectId)) {
     throw new Error("Set BLOCKFROST_PREPROD_PROJECT_ID to a Preprod project key in the local .env.");
   }
-  const provider = new BlockfrostProvider(projectId);
+  const provider = providerName === "koios" ? new KoiosPreprodProvider() : new BlockfrostProvider(projectId);
   const builder = new TxBuilder({ network, provider });
   const sign = (payload) => createHmac("sha256", signingSecret).update(payload).digest();
 
@@ -86,6 +99,11 @@ export function createPreprod(projectId, signingSecret = randomBytes(32)) {
 
   return {
     async run(action, body) {
+      if (action === "tip") {
+        const block = await provider.get("blocks/latest");
+        return { height: Number(block.height), slot: Number(block.slot) };
+      }
+
       if (action === "submit") {
         const entry = verify(body.id);
         if (typeof body.witness !== "string" || body.witness.length > 32_768 || !/^(?:[0-9a-f]{2})+$/i.test(body.witness)) {

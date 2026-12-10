@@ -24,6 +24,8 @@ try {
 }
 
 const projectId = (process.env.BLOCKFROST_PREPROD_PROJECT_ID ?? "").trim();
+const providerName = process.env.SAFE_SUBSCRIPTION_PREPROD_PROVIDER === "koios" ? "koios" : "blockfrost";
+const preprodConfigured = providerName === "koios" || /^preprod[a-zA-Z0-9]+$/.test(projectId);
 let preprod;
 
 function json(response, status, data) {
@@ -49,15 +51,16 @@ async function preprodRequest(request, response, action) {
     json(response, 403, { error: "Use the local frontend to access the Preprod backend." });
     return;
   }
-  if (action === "config" && request.method === "GET") {
-    json(response, 200, { configured: /^preprod[a-zA-Z0-9]+$/.test(projectId) });
+  if (action === "config" && request.method === "GET" && !preprodConfigured) {
+    json(response, 200, { configured: false });
     return;
   }
-  if (request.method !== "POST" || !request.headers["content-type"]?.startsWith("application/json")) {
+  const isConfig = action === "config" && request.method === "GET";
+  if (!isConfig && (request.method !== "POST" || !request.headers["content-type"]?.startsWith("application/json"))) {
     json(response, 405, { error: "Use a JSON POST request." });
     return;
   }
-  if (!/^preprod[a-zA-Z0-9]+$/.test(projectId)) {
+  if (!preprodConfigured) {
     json(response, 503, { error: "Set BLOCKFROST_PREPROD_PROJECT_ID to a Preprod project key in the local .env." });
     return;
   }
@@ -66,12 +69,18 @@ async function preprodRequest(request, response, action) {
       const { createPreprod } = await import("../off-chain/preprod.mjs").catch(() => {
         throw new Error("Build the project with just build before using the Preprod wallet.");
       });
-      preprod = createPreprod(projectId);
+      preprod = createPreprod(projectId, undefined, providerName);
+    }
+    if (isConfig) {
+      const { height } = await preprod.run("tip");
+      json(response, 200, { configured: true, provider: providerName, height });
+      return;
     }
     json(response, 200, await preprod.run(action, await readBody(request)));
   } catch (error) {
     const message = error?.message ?? "The Preprod request failed.";
-    json(response, 400, { error: message.split(projectId).join("[redacted]").slice(0, 600) });
+    const safeMessage = projectId ? message.split(projectId).join("[redacted]") : message;
+    json(response, 400, { error: safeMessage.slice(0, 600) });
   }
 }
 

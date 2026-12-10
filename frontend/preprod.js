@@ -119,8 +119,11 @@ $("open-preprod").addEventListener("click", async () => {
   renderDeployment();
   try {
     const config = await api("config");
+    const providerStatus = config.provider === "koios"
+      ? "Koios is connected to Cardano Preprod at block " + config.height + "."
+      : "Preprod provider configured.";
     $("preprod-config").textContent = config.configured
-      ? "Preprod provider configured. Set Lace to Cardano Preprod before signing."
+      ? providerStatus + " Set Lace to Cardano Preprod before signing."
       : "Set BLOCKFROST_PREPROD_PROJECT_ID in the root .env to enable Preprod transactions.";
   } catch (error) {
     $("preprod-config").textContent = error.message;

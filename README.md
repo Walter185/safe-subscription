@@ -47,7 +47,7 @@ This demo keeps its state in browser storage. It checks the recipient, approved 
 
 ## Preprod wallet
 
-1. Run `just build` to compile the validator and the Mesh transaction library. Add a Preprod Blockfrost project key to the root `.env` as `BLOCKFROST_PREPROD_PROJECT_ID`.
+1. Run `just build` to compile the validator and the Mesh transaction library. For local testing, set `SAFE_SUBSCRIPTION_PREPROD_PROVIDER=koios` in the root `.env` to use the public Preprod endpoint, or set `BLOCKFROST_PREPROD_PROJECT_ID` to use Blockfrost.
 2. Run `just frontend`, then open **Preprod wallet** in a browser with Lace. Set Lace to Cardano Preprod, fund both test wallets with tADA, and connect the customer wallet. The server verifies wallet inputs against Preprod before building transactions.
 3. Choose **Launch Settings** and approve the Settings transaction in Lace. Wait for confirmation. **Copy deployment** gives you the public configuration that identifies the same validator in another browser profile.
 4. Enter the provider's Preprod payment address and approve **Fund with Lace**. Save the transaction hash and output index. Use **Inspect** after confirmation to check the approved terms and see any prepaid balance warning for the current on-chain output.
