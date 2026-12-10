@@ -30,7 +30,6 @@ h1, h2, h3, .brand, .metric dd, .chain-nav strong { font-family: Chivo, system-u
 .topbar { background: var(--surface); border-bottom: 1px solid var(--line); }
 .topbar-inner, .workspace, .footer-inner { width: min(1180px, calc(100% - 64px)); margin-inline: auto; }
 .topbar-inner { min-height: 76px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
-.home-nav { display: flex; align-items: center; gap: 12px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; width: fit-content; }
 .brand { text-decoration: none; font-weight: 800; font-size: 1.15rem; letter-spacing: -.05em; }
 .brand-weight { font-weight: 600; }
@@ -218,11 +217,7 @@ input, select { border: 1px solid var(--line); color: var(--ink); background: va
   .topbar-inner { grid-template-columns: auto minmax(0, 1fr); gap: 10px 8px; padding-block: 10px 12px; }
   .topbar .brand { gap: 6px; font-size: .89rem; }
   .topbar .brand-icon { width: 30px; }
-  .home-nav { display: contents; }
-  .topbar .brand { grid-area: 1 / 1; }
   .chain-nav { grid-area: 1 / 2; justify-self: end; }
-  #header-home { grid-area: 2 / 1; justify-self: start; }
-  .header-wallet { grid-area: 2 / 2; }
   .topbar .button { font-size: .78rem; padding-inline: 9px; min-height: 44px; }
   .header-wallet .wallet-trigger { min-width: 0; padding-inline: 16px; }
   .header-wallet #header-wallet-label { font-size: .9rem; }
