@@ -131,7 +131,7 @@ async function api(action, body) {
   return result;
 }
 
-async function connect({ closeOnSuccess = false, newSubscription = false } = {}) {
+async function connect({ closeOnSuccess = false, newSubscription = false, requestPrivateAccess = false } = {}) {
   $("portfolio-wallet-balance").textContent = "—";
   updatePortfolioMetrics();
   ++invoiceRequest;
@@ -155,20 +155,24 @@ async function connect({ closeOnSuccess = false, newSubscription = false } = {})
   demoView = false;
   rememberWallet(true);
   renderWallet();
-  if (closeOnSuccess && dialog.open) {
+  const closed = closeOnSuccess && dialog.open;
+  if (closed) {
     dialog.close();
     $("open-preprod").focus();
-    void refreshProvider().then(async () => {
-      await restoreProviderLabels(candidate, address);
+  }
+  await refreshProvider();
+  await restoreProviderLabels(candidate, address);
+  if (requestPrivateAccess && labelsConfigured && !labelSession && wallet === candidate) {
+    await unlockPrivateDashboard();
+  }
+  if (closed) {
+    void (async () => {
       await showPreprodWelcome(newSubscription);
       if (newSubscription && wallet === candidate && !dialog.open) {
         await openWallet("fund");
       }
-    });
-    return;
+    })();
   }
-  await refreshProvider();
-  await restoreProviderLabels(candidate, address);
 }
 
 async function showPreprodWelcome(newSubscription = false) {
@@ -280,7 +284,7 @@ function renderDashboardMode() {
   $("return-to-wallet").hidden = !walletAddress || !demoView;
   $("portfolio-address").textContent = walletAddress ? $("lace-address").textContent : "";
   $("portfolio-address").title = walletAddress ?? "";
-  $("sync-provider-labels").hidden = !walletAddress || !labelsConfigured;
+  $("sync-provider-labels").hidden = !walletAddress || !labelsConfigured || !!labelSession;
   $("invoice-portfolio").hidden = !labelsConfigured;
   $("provider-name-note").textContent = labelSession
     ? "Synced privately for this wallet across browsers."
@@ -312,6 +316,15 @@ async function syncProviderLabels() {
   renderDashboardMode();
   await refreshPortfolio();
   $("provider-label-sync-status").textContent = "Provider names synced.";
+}
+
+async function unlockPrivateDashboard() {
+  $("provider-label-sync-status").textContent = "Approve the Lace message to unlock provider names and invoices.";
+  try {
+    await syncProviderLabels();
+  } catch {
+    $("provider-label-sync-status").textContent = "Lace is connected. Unlock names and invoices when you are ready.";
+  }
 }
 
 async function restoreProviderLabels(activeWallet, address) {
@@ -504,7 +517,15 @@ async function refreshInvoices() {
       list.append(row);
     }
   } catch (error) {
-    if (request === invoiceRequest) status.textContent = error.message;
+    if (request !== invoiceRequest) return;
+    if (/sign in with lace|session.*expired|session belongs to a different/i.test(error.message)) {
+      labelSession = undefined;
+      $("provider-label-sync-status").textContent = "";
+      renderDashboardMode();
+      status.textContent = "Unlock names and invoices to restore access.";
+    } else {
+      status.textContent = error.message;
+    }
   }
 }
 
@@ -623,9 +644,7 @@ $("sync-provider-labels").addEventListener("click", async (event) => {
   const button = event.currentTarget;
   button.disabled = true;
   try {
-    await syncProviderLabels();
-  } catch (error) {
-    $("provider-label-sync-status").textContent = error?.message || "Provider name sync failed.";
+    await unlockPrivateDashboard();
   } finally {
     busy = false;
     button.disabled = false;
@@ -660,6 +679,7 @@ $("close-preprod").addEventListener("click", () => dialog.close());
 $("connect-lace").addEventListener("click", run(() => connect({
   closeOnSuccess: walletOnly,
   newSubscription: continueToSubscription,
+  requestPrivateAccess: true,
 })));
 async function disconnectWallet() {
   if (busy) return;
