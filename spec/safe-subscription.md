@@ -1,4 +1,4 @@
-# Sealed Subscription
+# Safe Subscription
 
 A customer funds a prepaid ADA balance for one provider. The authorization defines the provider's signing key and payout address, the minimum and maximum charge, the start time, the billing interval, and an expiry. The approved price range is an absolute bound for every period.
 

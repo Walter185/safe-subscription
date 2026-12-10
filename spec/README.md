@@ -21,7 +21,7 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
-- [Sealed Subscription](sealed-subscription.md) describes the hackathon protocol.
+- [Safe Subscription](safe-subscription.md) describes the hackathon protocol.
 - [Booking deposit escrow](escrow.md) records an earlier design.
 
 - [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
