@@ -388,7 +388,7 @@ async function refreshPortfolio() {
       const reference = document.createElement("span");
       reference.className = "row-period";
       reference.textContent = entry.terms
-        ? entry.role + " · " + (Date.now() < entry.terms.expiresAt ? "Active" : "Expired") + " · " + ada(entry.terms.minimum) + "–" + ada(entry.terms.maximum)
+        ? "Your role: " + entry.role + " · " + (Date.now() < entry.terms.expiresAt ? "Active" : "Expired") + " · " + ada(entry.terms.minimum) + "–" + ada(entry.terms.maximum)
         : entry.reference.txHash.slice(0, 10) + "…" + entry.reference.txHash.slice(-6) + "#" + entry.reference.outputIndex;
       heading.append(title, reference);
       if (entry.terms) {
