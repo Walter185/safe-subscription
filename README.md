@@ -41,7 +41,7 @@ just clean    # Remove build artifacts
 
 ### Verification status
 
-The generated template passed `just build` and its seven Aiken tests. A Windows application control policy blocked the native Rollup dependency when starting the MeshJS tests. The escrow implementation and its local integration tests are pending.
+The generated gift-card template passed `just build` and the full local `just test` suite in Docker Desktop's Linux engine. The strict run on commit `144aab0` passed seven Aiken tests, nine MeshJS unit tests, the Yaci smoke test and the gift-card integration test. The integration verified that the validator rejects redemption while paused and permits it after unpausing. The escrow implementation and its own integration tests are pending.
 
 | Preprod record | Status |
 | --- | --- |
@@ -92,8 +92,11 @@ The library is pre-release and not audited: its behavior and script hashes may c
 
 The `devnet/` directory runs a local throwaway chain via Yaci DevKit. `just test-integration` spins it up, runs an integration smoke test, and tears it down; `just -f devnet/Justfile dev` starts a persistent devnet that off-chain components connect to automatically (via `.env`).
 
+On Windows, run the integration suite in WSL2 Linux or a Linux container. The Yaci CLI reports `Unsupported platform: win32` in native PowerShell and Git Bash. In a Linux container based on the official Node.js image, clear its `NODE_VERSION` variable so Yaci uses its own Cardano Node version.
+
 ```bash
-just test-integration
+unset NODE_VERSION
+CARDANO_INIT_REQUIRE_DEVNET=1 just test
 ```
 
 ## Network
