@@ -494,9 +494,8 @@ function disconnectWallet() {
   rememberWallet(false);
   renderWallet();
   show("");
-  (dialog.open ? $("connect-lace") : $("open-preprod")).focus();
+  $("open-preprod").focus();
 }
-$("disconnect-lace").addEventListener("click", disconnectWallet);
 $("header-disconnect-lace").addEventListener("click", disconnectWallet);
 $("copy-lace-address").addEventListener("click", run(async () => {
   if (!walletAddress) throw new Error("Connect Lace first.");
