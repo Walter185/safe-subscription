@@ -18,6 +18,27 @@ The project started with the [cardano-init](https://github.com/input-output-hk/c
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    UI["Safe Subscription<br/>Browser dashboard"] <-->|"Permission, balance, and signatures"| Lace["Lace<br/>Customer or provider"]
+    UI <-->|"Transaction requests and wallet sessions"| API["Preprod API<br/>Vercel Functions or local Node.js"]
+    API <-->|"Query, submit, and verify transactions"| Koios["Koios<br/>Preprod provider"]
+    Koios <-->|"Chain state and transaction confirmation"| Cardano["Cardano Preprod<br/>Aiken subscription validator and ContractsLibrary Settings"]
+    API <-->|"Private labels, wallet challenges, and invoices"| Supabase["Supabase Postgres<br/>Server-only access"]
+```
+
+| Component | Responsibility |
+| --- | --- |
+| Browser dashboard | Reads the wallet balance through Lace and displays subscriptions and invoices. The separate simulation keeps its sample data in browser storage. |
+| Lace | Holds the payment key. It signs a message to unlock private data and signs each transaction submitted by the connected wallet. |
+| Preprod API and MeshJS | Verify wallet ownership, build and submit unsigned-then-signed transactions through the configured provider, and reconcile submitted invoice payments against Preprod. The server keeps its signing secret and database key in environment variables. |
+| Cardano Preprod | Holds the prepaid funds at the subscription validator. Aiken enforces the authorized provider, price range, billing period and customer refund. The ContractsLibrary Settings output controls collection availability. |
+| Supabase Postgres | Stores private provider labels, used wallet challenges, invoices, and their payment references. The API checks the wallet's role before returning or updating private data. Cardano remains the source of truth for payment confirmation. |
+
+The public `supabase/migrations/` directory contains versioned SQL for the database schema, constraints, indexes, RLS, and grants. Apply it to a separate Supabase project to reproduce the backend. Database credentials, provider keys, and customer records are kept outside the repository. The tracked `.env.example` contains configuration placeholders.
+
+### Repository layout
+
 ```
 safe-subscription/
 ├── Justfile                    # Task orchestration
