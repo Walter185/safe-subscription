@@ -8,6 +8,7 @@ const network = "preprod";
 const day = 86_400_000;
 const hex = (value, length) => typeof value === "string" && value.length === length && /^[0-9a-f]+$/.test(value);
 const validIndex = (index) => Number.isInteger(index) && index >= 0 && index <= 65535;
+const positiveAmount = (amount) => Number.isSafeInteger(amount) && amount > 0;
 
 function validateDeployment(deployment) {
   if (!hex(deployment?.seedUtxo?.txHash, 64) || !validIndex(deployment.seedUtxo.outputIndex)
@@ -58,7 +59,8 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
 
   async function readWallet(data) {
     if (!Array.isArray(data?.utxos) || data.utxos.length === 0 || data.utxos.length > 100
-        || typeof data.changeAddress !== "string") {
+        || typeof data.changeAddress !== "string" || data.changeAddress.length > 120
+        || data.utxos.some((utxo) => typeof utxo !== "string" || utxo.length > 32_768 || !/^(?:[0-9a-f]{2})+$/i.test(utxo))) {
       throw new Error("Lace must have spendable Preprod funds to build this transaction.");
     }
     const snapshot = await builder.readPayer({
@@ -72,9 +74,9 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
     const addresses = [...new Set(snapshot.utxos.map((utxo) => utxo.address))];
     if (addresses.length > 24) throw new Error("Use a dedicated Preprod test wallet with fewer payment addresses.");
     const available = (await Promise.all(addresses.map((address) => provider.fetchAddressUTxOs(address)))).flat();
-    const outRef = (txHash, outputIndex) => txHash + "#" + outputIndex;
-    const references = new Set(snapshot.utxos.map((utxo) => outRef(utxo.txHash, utxo.outputIndex)));
-    const verified = available.filter(({ input }) => references.has(outRef(input.txHash, input.outputIndex)));
+    const outRef = (address, txHash, outputIndex) => address + ":" + txHash + "#" + outputIndex;
+    const references = new Set(snapshot.utxos.map((utxo) => outRef(utxo.address, utxo.txHash, utxo.outputIndex)));
+    const verified = available.filter(({ input, output }) => references.has(outRef(output.address, input.txHash, input.outputIndex)));
     if (verified.length === 0) throw new Error("No wallet inputs were confirmed on Preprod. Check the Lace network and funding.");
     const wallet = {
       getChangeAddress: async () => snapshot.changeAddress,
@@ -99,11 +101,13 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
   }
 
   function verify(id) {
-    if (typeof id !== "string" || id.length > 200_000) throw new Error("Build a new transaction before signing.");
-    const [payload, signature, extra] = id.split(".");
-    const provided = Buffer.from(signature ?? "", "base64url");
+    if (typeof id !== "string" || id.length > 200_000 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/.test(id)) {
+      throw new Error("Build a new transaction before signing.");
+    }
+    const [payload, signature] = id.split(".");
+    const provided = Buffer.from(signature, "base64url");
     const expected = sign(payload);
-    if (extra !== undefined || provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
+    if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
       throw new Error("The unsigned transaction changed. Build a new transaction before signing.");
     }
     const entry = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
@@ -117,6 +121,7 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
         const block = await provider.get("blocks/latest");
         return { height: Number(block.height), slot: Number(block.slot) };
       }
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("The wallet request must be a JSON object.");
 
       if (action === "submit") {
         const entry = verify(body.id);
@@ -140,6 +145,20 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
       }
 
       if (!["setup", "fund", "collect", "cancel"].includes(action)) throw new Error("Unknown Preprod action.");
+      const instance = action === "setup" ? null : contract(body.deployment);
+      const days = Number(body.interval);
+      const periods = Number(body.periods);
+      if (action === "fund") {
+        if (![1, 7, 30, 90].includes(days) || !Number.isInteger(periods) || periods < 1 || periods > 120) {
+          throw new Error("Choose a supported interval and between 1 and 120 periods.");
+        }
+        if (!positiveAmount(body.minimum) || !positiveAmount(body.maximum) || !positiveAmount(body.balance)
+          || body.minimum > body.maximum || body.maximum > body.balance) {
+          throw new Error("Set a positive minimum and cap, and cover the cap with the prepaid balance.");
+        }
+        subscriptionPaymentKey(body.provider);
+      }
+      if (action === "collect" && !positiveAmount(body.amount)) throw new Error("Enter a positive charge amount.");
       const { address, wallet } = await readWallet(body.wallet);
       if (action === "setup") {
         const { built, deployment } = await launchSettings({ network, provider, wallet, applyDelay: 0 });
@@ -148,13 +167,7 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
         return stage(built, { deployment, settings, scriptAddress });
       }
 
-      const instance = contract(body.deployment);
       if (action === "fund") {
-        const days = Number(body.interval);
-        const periods = Number(body.periods);
-        if (![1, 7, 30, 90].includes(days) || !Number.isInteger(periods) || periods < 1 || periods > 120) {
-          throw new Error("Choose a supported interval and between 1 and 120 periods.");
-        }
         const block = await provider.get("blocks/latest");
         const startsAt = Number(block.time) * 1000;
         const terms = {
