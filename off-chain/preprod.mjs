@@ -1,10 +1,12 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { addWitnesses, BlockfrostProvider, KoiosProvider, TxBuilder } from "@meshsdk/core";
+import { createProviderLabels, providerLabelsConfigured } from "./provider-labels.mjs";
 import {
   SubscriptionContract, launchSettings, settingsRefFor, subscriptionPaymentKey,
 } from "./dist/index.js";
 
 const network = "preprod";
+export { providerLabelsConfigured };
 const day = 86_400_000;
 const hex = (value, length) => typeof value === "string" && value.length === length && /^[0-9a-f]+$/.test(value);
 const validIndex = (index) => Number.isInteger(index) && index >= 0 && index <= 65535;
@@ -52,6 +54,7 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
   const provider = providerName === "koios" ? new KoiosPreprodProvider() : new BlockfrostProvider(projectId);
   const builder = new TxBuilder({ network, provider });
   const sign = (payload) => createHmac("sha256", signingSecret).update(payload).digest();
+  const runLabels = createProviderLabels(signingSecret);
 
   function contract(deployment) {
     return new SubscriptionContract({ provider, network, settings: settingsRefFor(validateDeployment(deployment), 0) });
@@ -116,12 +119,13 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
   }
 
   return {
-    async run(action, body) {
+    async run(action, body, origin) {
       if (action === "tip") {
         const block = await provider.get("blocks/latest");
         return { height: Number(block.height), slot: Number(block.slot) };
       }
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("The wallet request must be a JSON object.");
+      if (typeof action === "string" && action.startsWith("labels-")) return runLabels(action, body, origin);
 
       if (action === "submit") {
         const entry = verify(body.id);

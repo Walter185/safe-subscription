@@ -58,6 +58,12 @@ This demo keeps its state in browser storage. It checks the recipient, approved 
 
 The Blockfrost key stays in the server environment. Lace signs the transactions, and the server submits them to Preprod. The dashboard remains available without a provider key for local simulation.
 
+### Private provider name sync
+
+To sync provider names between browsers, apply the migration in `supabase/migrations` to a dedicated Supabase project. Set `SUPABASE_URL` and a server-only `SUPABASE_SECRET_KEY` in the local environment or the Vercel server environment. The server talks to the Data API and the migration restricts table access to the server role. The browser receives neither secret. Without this configuration, provider names stay in the current browser.
+
+On Home, choose **Sync provider names** and approve the Lace message. The server verifies the Cardano payment key, consumes the short-lived challenge once, and uses a temporary session to scope reads and writes. This message grants access to labels. Spending and billing permissions remain on Cardano.
+
 ## Vercel preview
 
 Import this GitHub repository into Vercel with the repository root as the root directory. The included `vercel.json` installs the off-chain dependencies, compiles the library against the checked-in Preprod blueprint, and publishes the browser assets. After changing Aiken, run `just refresh-hosted-blueprint` and commit the refreshed blueprint with the validator changes.

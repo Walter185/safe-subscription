@@ -28,6 +28,7 @@ const providerName = process.env.SAFE_SUBSCRIPTION_PREPROD_PROVIDER === "koios" 
 const preprodConfigured = providerName === "koios" || /^preprod[a-zA-Z0-9]+$/.test(projectId);
 let preprod;
 let sharedDeployment;
+let labelsConfigured = false;
 
 function json(response, status, data) {
   response.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
@@ -67,18 +68,19 @@ async function preprodRequest(request, response, action) {
   }
   try {
     if (!preprod) {
-      const { createPreprod, defaultPreprodDeployment } = await import("../off-chain/preprod.mjs").catch(() => {
+      const { createPreprod, defaultPreprodDeployment, providerLabelsConfigured } = await import("../off-chain/preprod.mjs").catch(() => {
         throw new Error("Build the project with just build before using the Preprod wallet.");
       });
       preprod = createPreprod(projectId, undefined, providerName);
       sharedDeployment = defaultPreprodDeployment();
+      labelsConfigured = providerLabelsConfigured();
     }
     if (isConfig) {
       const { height } = await preprod.run("tip");
-      json(response, 200, { configured: true, provider: providerName, height, deployment: sharedDeployment });
+      json(response, 200, { configured: true, provider: providerName, height, deployment: sharedDeployment, labelsConfigured });
       return;
     }
-    json(response, 200, await preprod.run(action, await readBody(request)));
+    json(response, 200, await preprod.run(action, await readBody(request), "http://" + hostname));
   } catch (error) {
     const message = error?.message ?? "The Preprod request failed.";
     const safeMessage = projectId ? message.split(projectId).join("[redacted]") : message;

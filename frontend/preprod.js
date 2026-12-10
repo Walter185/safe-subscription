@@ -17,6 +17,8 @@ let wallet;
 let walletAddress;
 let deployment;
 let providerReady = false;
+let labelsConfigured = false;
+let labelSession;
 let view;
 let demoView = false;
 let portfolioRequest = 0;
@@ -124,6 +126,8 @@ async function api(action, body) {
 }
 
 async function connect({ closeOnSuccess = false, newSubscription = false } = {}) {
+  labelSession = undefined;
+  $("provider-label-sync-status").textContent = "";
   wallet = undefined;
   walletAddress = undefined;
   ++portfolioRequest;
@@ -219,6 +223,36 @@ function renderDashboardMode() {
   $("return-to-wallet").hidden = !walletAddress || !demoView;
   $("portfolio-address").textContent = walletAddress ? $("lace-address").textContent : "";
   $("portfolio-address").title = walletAddress ?? "";
+  $("sync-provider-labels").hidden = !walletAddress || !labelsConfigured;
+  $("provider-name-note").textContent = labelSession
+    ? "Synced privately for this wallet across browsers."
+    : "Saved in this browser as a label for the provider address.";
+}
+
+async function syncProviderLabels() {
+  if (!wallet?.signData || !walletAddress) throw new Error("Unlock Lace to sign a message for provider name sync.");
+  const address = walletAddress;
+  const signingWallet = wallet;
+  const changeAddress = await signingWallet.getChangeAddress();
+  if (toTestnetAddress(changeAddress) !== address) throw new Error("The Lace account changed. Reconnect it first.");
+  const challenge = await api("labels-challenge", { address });
+  const proof = await signingWallet.signData(changeAddress, challenge.message);
+  const { session } = await api("labels-session", { challenge: challenge.challenge, proof });
+  const records = await api("labels-list", { session });
+  if (wallet !== signingWallet) return;
+  labelSession = session;
+  const prefix = providerLabelKey(address, "");
+  const remote = new Set(records.map(({ provider_address }) => provider_address));
+  for (const { provider_address, label } of records) {
+    localStorage.setItem(prefix + provider_address, label);
+  }
+  for (const key of Object.keys(localStorage)) {
+    if (!key.startsWith(prefix) || remote.has(key.slice(prefix.length))) continue;
+    await api("labels-save", { session, provider: key.slice(prefix.length), label: localStorage.getItem(key) });
+  }
+  renderDashboardMode();
+  await refreshPortfolio();
+  $("provider-label-sync-status").textContent = "Provider names synced.";
 }
 
 async function refreshPortfolio() {
@@ -335,6 +369,7 @@ async function refreshProvider() {
   try {
     const config = await api("config");
     providerReady = config.configured;
+    labelsConfigured = !!config.labelsConfigured;
     if (!deployment && config.deployment) saveDeployment(config.deployment);
     const providerStatus = config.provider === "koios"
       ? "Preprod connected via Koios."
@@ -344,9 +379,11 @@ async function refreshProvider() {
       : "Preprod transactions are unavailable on this deployment.";
   } catch (error) {
     providerReady = false;
+    labelsConfigured = false;
     $("preprod-config").textContent = error.message;
   } finally {
     renderDeployment();
+    renderDashboardMode();
     void refreshPortfolio();
   }
 }
@@ -401,6 +438,17 @@ function startSubscription() {
 $("portfolio-fund").addEventListener("click", startSubscription);
 $("demo-new-subscription").addEventListener("click", startSubscription);
 $("portfolio-refresh").addEventListener("click", () => void refreshProvider());
+$("sync-provider-labels").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await syncProviderLabels();
+  } catch (error) {
+    $("provider-label-sync-status").textContent = error?.message || "Provider name sync failed.";
+  } finally {
+    button.disabled = false;
+  }
+});
 for (const control of document.querySelectorAll("[data-home]")) {
   control.addEventListener("click", (event) => {
     if (control.matches("a") && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
@@ -435,6 +483,8 @@ function disconnectWallet() {
   if (busy) return;
   wallet = undefined;
   walletAddress = undefined;
+  labelSession = undefined;
+  $("provider-label-sync-status").textContent = "";
   demoView = false;
   ++portfolioRequest;
   $("portfolio-list").replaceChildren();
@@ -517,6 +567,15 @@ fund.addEventListener("submit", run(async (event) => {
         localStorage.setItem(providerLabelKey(walletAddress, provider), providerName);
       } catch {
         // The confirmed subscription can still be identified by its address.
+      }
+      if (labelSession) {
+        try {
+          await api("labels-save", { session: labelSession, provider, label: providerName });
+        } catch {
+          labelSession = undefined;
+          renderDashboardMode();
+          $("provider-label-sync-status").textContent = "The new name was saved locally. Sync again to store it online.";
+        }
       }
     }
     createButton.disabled = true;
