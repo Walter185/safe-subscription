@@ -17,9 +17,15 @@ function validateDeployment(deployment) {
   return deployment;
 }
 
+const publishedSettings = {
+  seedUtxo: { txHash: "1b945698786a23002cac3c9a88b151c3c46f40ba849d782a597a408cbb9ad3f4", outputIndex: 0 },
+  authKeyHash: "e598a976fa6102db0a466f9493a166f587014225b484ee281759f39b",
+  applyDelay: 0,
+};
+
 export function defaultPreprodDeployment(value = process.env.SAFE_SUBSCRIPTION_SETTINGS_DEPLOYMENT) {
   try {
-    return value ? validateDeployment(JSON.parse(value)) : null;
+    return value ? validateDeployment(JSON.parse(value)) : validateDeployment(publishedSettings);
   } catch {
     return null;
   }

@@ -30,19 +30,19 @@
     <main class="workspace">
       <section class="wallet-dashboard" id="wallet-dashboard" aria-labelledby="wallet-dashboard-title" hidden>
         <div class="wallet-dashboard-heading">
+          <div class="hero-art" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="orbit orbit-three"></span><span class="orbit-dot dot-one"></span><span class="orbit-dot dot-two"></span><span class="brand-icon hero-mark"><i></i></span></div>
           <div>
             <span class="network"><i></i> Cardano Preprod</span>
-            <h1 id="wallet-dashboard-title" tabindex="-1">Wallet authorizations</h1>
+            <h1 id="wallet-dashboard-title" tabindex="-1">Your subscriptions</h1>
             <p id="portfolio-address" class="wallet-meta"></p>
           </div>
           <div class="wallet-dashboard-actions">
-            <button class="button button-primary" id="portfolio-fund" type="button">Fund an authorization</button>
-            <button class="button button-outline" id="portfolio-manage" type="button">Manage</button>
+            <button class="button button-primary" id="portfolio-fund" type="button">New subscription</button>
             <button class="button button-outline" id="portfolio-demo" type="button">View demo</button>
           </div>
         </div>
         <section class="wallet-portfolio" aria-labelledby="portfolio-title">
-          <div class="section-header"><h2 id="portfolio-title">Your on-chain authorizations</h2><button class="button button-outline" id="portfolio-refresh" type="button">Refresh</button></div>
+          <div class="section-header"><h2 id="portfolio-title">On-chain subscriptions</h2><button class="button button-outline" id="portfolio-refresh" type="button">Refresh</button></div>
           <p class="wallet-meta" id="portfolio-status" role="status"></p>
           <div id="portfolio-list" class="authorization-list"></div>
         </section>
@@ -120,7 +120,7 @@
         <div><span class="network"><i></i> Cardano Preprod</span><h2 id="preprod-title">Preprod wallet</h2><p id="wallet-intro">Connect Lace to use Cardano test ADA.</p></div>
         <button type="button" class="icon-button" id="close-preprod" aria-label="Close Preprod wallet">×</button>
       </div>
-      <section class="wallet-section" aria-labelledby="lace-title">
+      <section class="wallet-section" id="wallet-session" aria-labelledby="lace-title">
         <div><h3 id="lace-title">Lace wallet</h3><p class="wallet-meta" id="lace-address">No wallet connected.</p></div>
         <button class="button button-primary" type="button" id="connect-lace">Connect Lace</button>
       </section>
@@ -136,12 +136,7 @@
         <p class="wallet-meta">Launch the protocol settings once before funding an authorization.</p>
         <button type="button" class="button button-primary" id="launch-settings">Launch Settings</button>
       </section>
-      <div class="wallet-view-switcher" id="preprod-view-switcher" role="group" aria-label="Preprod actions" hidden>
-        <button type="button" class="button button-outline" data-preprod-view="fund" aria-controls="preprod-fund-panel" aria-expanded="false">Fund</button>
-        <button type="button" class="button button-outline" data-preprod-view="manage" aria-controls="preprod-manage-panel" aria-expanded="false">Manage</button>
-      </div>
-      <section class="wallet-panel" id="preprod-fund-panel" aria-labelledby="fund-title" hidden>
-        <h3 id="fund-title">Fund an authorization</h3>
+      <section class="wallet-panel" id="preprod-fund-panel" aria-label="Subscription terms" hidden>
         <form id="preprod-fund">
           <label>Approved provider address<input name="provider" maxlength="120" placeholder="addr_test1…" required spellcheck="false"></label>
           <div class="field-grid">
@@ -151,7 +146,7 @@
             <label>Billing interval<select name="interval"><option value="1">Every day</option><option value="7">Every 7 days</option><option value="30" selected>Every 30 days</option><option value="90">Every 90 days</option></select></label>
             <label>Number of billing periods<input name="periods" type="number" min="1" max="120" step="1" value="6" required></label>
           </div>
-          <button class="button button-primary" type="submit">Fund with Lace</button>
+          <button class="button button-primary" type="submit">Create with Lace</button>
         </form>
       </section>
       <section class="wallet-panel" id="preprod-manage-panel" aria-labelledby="manage-title" hidden>
@@ -165,8 +160,8 @@
           <label>Collect amount (tADA)<input name="amount" type="number" min="0.000001" step="0.000001" value="10.5"></label>
           <div class="dialog-actions wallet-actions">
             <button class="button button-outline" type="submit" name="action" value="inspect">Inspect</button>
-            <button class="button button-primary" type="submit" name="action" value="collect">Collect with Lace</button>
-            <button class="button button-outline" type="submit" name="action" value="cancel">Cancel with Lace</button>
+            <button class="button button-primary" id="collect-subscription" type="submit" name="action" value="collect">Collect with Lace</button>
+            <button class="button button-danger" id="cancel-subscription" type="submit" name="action" value="cancel">Cancel subscription</button>
           </div>
         </form>
       </section>
@@ -175,7 +170,6 @@
         <p class="wallet-meta" id="settings-state"></p>
         <div class="dialog-actions wallet-actions">
           <button type="button" class="button button-outline" id="copy-settings" hidden>Copy deployment</button>
-          <button type="button" class="button button-outline" id="replace-settings" hidden>Launch new Settings</button>
         </div>
         <form id="import-settings" class="wallet-inline-form">
           <label>Deployment JSON<input name="deployment" placeholder="Paste deployment JSON" required spellcheck="false"></label>

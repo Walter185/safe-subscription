@@ -8,6 +8,9 @@ const dialog = $("preprod-dialog");
 const status = $("preprod-status");
 const link = $("preprod-transaction");
 const manage = $("preprod-manage");
+const fund = $("preprod-fund");
+const createButton = fund.querySelector('button[type="submit"]');
+const noticeKey = "safe-subscription-preprod-welcome";
 const amountFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 6 });
 
 let wallet;
@@ -19,6 +22,8 @@ let walletView = false;
 let portfolioRequest = 0;
 let walletOnly = true;
 let busy = false;
+let editReference;
+let noticeShown = false;
 try {
   deployment = JSON.parse(localStorage.getItem(storageKey));
 } catch {
@@ -45,13 +50,11 @@ function saveDeployment(next) {
 function renderDeployment() {
   const canTransact = !walletOnly && !!wallet && providerReady;
   $("preprod-setup").hidden = !canTransact || !!deployment;
-  $("preprod-view-switcher").hidden = !canTransact || !deployment;
-  $("preprod-advanced").hidden = walletOnly || !wallet;
+  $("preprod-advanced").hidden = walletOnly || !wallet || !!view;
   $("wallet-session-actions").hidden = !walletOnly || !wallet;
   $("preprod-config").hidden = walletOnly;
   if (walletOnly) link.hidden = true;
   $("copy-settings").hidden = !deployment;
-  $("replace-settings").hidden = !canTransact || !deployment;
   $("settings-state").textContent = deployment
     ? "A Settings deployment is selected."
     : "Import a deployment to use an existing subscription contract.";
@@ -60,10 +63,17 @@ function renderDeployment() {
 
 function setView(next) {
   view = next;
+  $("wallet-session").hidden = !!view;
+  $("preprod-config").hidden = walletOnly || !!view;
+  $("preprod-advanced").hidden = walletOnly || !wallet || !!view;
+  $("preprod-title").textContent = {
+    fund: editReference ? "Edit subscription" : "New subscription",
+    manage: "Subscription details",
+  }[view] ?? (walletOnly ? "Preprod wallet" : "Preprod authorizations");
+  $("wallet-intro").hidden = !!view;
+  createButton.textContent = editReference ? "Cancel current subscription" : "Create with Lace";
   for (const action of ["fund", "manage"]) {
-    const visible = view === action;
-    $("preprod-" + action + "-panel").hidden = !visible;
-    dialog.querySelector('[data-preprod-view="' + action + '"]').setAttribute("aria-expanded", String(visible));
+    $("preprod-" + action + "-panel").hidden = view !== action;
   }
 }
 
@@ -131,16 +141,42 @@ async function connect({ closeOnSuccess = false } = {}) {
   if (closeOnSuccess && dialog.open) {
     dialog.close();
     $("open-preprod").focus();
-    void refreshProvider();
+    void refreshProvider().then(showPreprodWelcome);
     return;
   }
   await refreshProvider();
+}
+
+async function showPreprodWelcome() {
+  if (!wallet || !providerReady || dialog.open || noticeShown || !globalThis.Swal) return;
+  try {
+    if (localStorage.getItem(noticeKey)) return;
+    localStorage.setItem(noticeKey, "shown");
+  } catch {
+    // The in-memory flag still prevents repeated prompts on this page.
+  }
+  noticeShown = true;
+  const answer = await Swal.fire({
+    icon: deployment ? "success" : "info",
+    title: deployment ? "Cardano Preprod is ready" : "Set up Cardano Preprod",
+    text: deployment
+      ? "The project Settings are already deployed. Create and manage test subscriptions from Home."
+      : "Launch the shared Settings once for this deployment. Lace will ask you to approve a testnet transaction.",
+    confirmButtonText: deployment ? "Go to Home" : "Launch Settings",
+    showCancelButton: !deployment,
+    cancelButtonText: "Later",
+  });
+  if (answer.isConfirmed && !deployment && wallet && !dialog.open) {
+    await openWallet();
+    $("launch-settings").click();
+  }
 }
 
 async function restoreWallet() {
   try {
     if (localStorage.getItem(walletStorageKey) === "lace" && await globalThis.cardano?.lace?.isEnabled?.()) {
       await connect();
+      await showPreprodWelcome();
     }
   } catch {
     // Restoring a session must not request wallet access from the user.
@@ -186,16 +222,22 @@ async function refreshPortfolio() {
     if (request !== portfolioRequest) return;
     message.textContent = entries.length ? "" : "This wallet has no unspent authorizations on this contract.";
     for (const entry of entries) {
-      const row = document.createElement("button");
-      row.type = "button";
+      const row = document.createElement("article");
       row.className = "authorization portfolio-row";
+      const customer = entry.role !== "Provider";
+      const provider = entry.role !== "Customer";
       const heading = document.createElement("span");
       const title = document.createElement("strong");
       title.className = "provider-name";
-      title.textContent = entry.role;
+      title.textContent = entry.terms?.provider
+        ? entry.terms.provider.slice(0, 17) + "…" + entry.terms.provider.slice(-6)
+        : entry.role;
+      if (entry.terms?.provider) title.title = entry.terms.provider;
       const reference = document.createElement("span");
       reference.className = "row-period";
-      reference.textContent = entry.reference.txHash.slice(0, 10) + "…" + entry.reference.txHash.slice(-6) + "#" + entry.reference.outputIndex;
+      reference.textContent = entry.terms
+        ? entry.role + " · " + (Date.now() < entry.terms.expiresAt ? "Active" : "Expired") + " · " + ada(entry.terms.minimum) + "–" + ada(entry.terms.maximum)
+        : entry.reference.txHash.slice(0, 10) + "…" + entry.reference.txHash.slice(-6) + "#" + entry.reference.outputIndex;
       heading.append(title, reference);
       const balance = document.createElement("span");
       balance.className = "row-cap";
@@ -203,11 +245,31 @@ async function refreshPortfolio() {
       const label = document.createElement("small");
       label.textContent = "Prepaid balance";
       balance.append(label);
-      row.append(heading, balance);
-      row.addEventListener("click", () => {
+      const actions = document.createElement("div");
+      actions.className = "portfolio-actions";
+      function action(label, handler, style = "button-outline") {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "button " + style;
+        button.textContent = label;
+        button.addEventListener("click", handler);
+        actions.append(button);
+      }
+      async function openDetails() {
         setReference(entry.reference);
-        void openWallet("manage");
-      });
+        $("collect-subscription").hidden = !provider;
+        $("cancel-subscription").hidden = !customer;
+        await openWallet("manage");
+      }
+      action(provider ? "Collect / details" : "Details", openDetails);
+      if (customer) {
+        if (entry.terms) action("Edit", () => void openEdit(entry));
+        action("Cancel", async () => {
+          await openDetails();
+          $("cancel-subscription").focus();
+        }, "button-danger");
+      }
+      row.append(heading, balance, actions);
       list.append(row);
     }
   } catch (error) {
@@ -282,9 +344,33 @@ async function openWallet(initialView, { connectionOnly = false } = {}) {
   if (dialog.open && !walletOnly && providerReady && deployment) setView(initialView);
 }
 
+function openEdit(entry) {
+  editReference = entry.reference;
+  const { terms, balance } = entry;
+  const days = terms.periodLength / 86_400_000;
+  const remaining = Math.ceil((terms.expiresAt - Math.max(Date.now(), terms.startsAt)) / terms.periodLength);
+  fund.reset();
+  createButton.disabled = false;
+  fund.elements.provider.value = terms.provider;
+  fund.elements.minimum.value = terms.minimum / 1_000_000;
+  fund.elements.maximum.value = terms.maximum / 1_000_000;
+  fund.elements.balance.value = Math.max(balance, terms.maximum) / 1_000_000;
+  fund.elements.interval.value = String(days);
+  fund.elements.periods.value = Math.max(1, remaining);
+  return openWallet("fund").then(() => {
+    if (dialog.open && view === "fund") {
+      show("Editing takes two signatures. Cancel the current subscription to recover its balance, then create the replacement.");
+    }
+  });
+}
+
 $("open-preprod").addEventListener("click", () => void openWallet(undefined, { connectionOnly: true }));
-$("portfolio-fund").addEventListener("click", () => void openWallet("fund"));
-$("portfolio-manage").addEventListener("click", () => void openWallet("manage"));
+$("portfolio-fund").addEventListener("click", () => {
+  editReference = undefined;
+  fund.reset();
+  createButton.disabled = false;
+  void openWallet("fund");
+});
 $("portfolio-refresh").addEventListener("click", () => void refreshProvider());
 for (const control of document.querySelectorAll("[data-home]")) {
   control.addEventListener("click", (event) => {
@@ -292,6 +378,7 @@ for (const control of document.querySelectorAll("[data-home]")) {
     event.preventDefault();
     walletView = !!walletAddress;
     renderDashboardMode();
+    if (walletView) void refreshPortfolio();
     $(walletView ? "wallet-dashboard-title" : "page-title").focus();
   });
 }
@@ -332,18 +419,14 @@ $("copy-lace-address").addEventListener("click", run(async () => {
   await navigator.clipboard.writeText(walletAddress);
   show("Wallet address copied.");
 }));
-for (const control of dialog.querySelectorAll("[data-preprod-view]")) {
-  control.addEventListener("click", () => setView(view === control.dataset.preprodView ? undefined : control.dataset.preprodView));
-}
 const launchSettings = run(async () => {
-  if (deployment && !window.confirm("Launch a different Settings deployment? Existing authorizations still use their original deployment.")) return;
+  if (deployment) return;
   const result = await transact("setup", {});
   saveDeployment(result.deployment);
   $("preprod-advanced").open = false;
   show("Settings submitted. Wait for confirmation before collecting a charge.");
 });
 $("launch-settings").addEventListener("click", launchSettings);
-$("replace-settings").addEventListener("click", launchSettings);
 
 $("copy-settings").addEventListener("click", run(async () => {
   await navigator.clipboard.writeText(JSON.stringify(deployment));
@@ -374,23 +457,48 @@ function setReference(result) {
   $("preprod-details").textContent = "Output reference: " + result.txHash + "#" + result.outputIndex;
 }
 
-$("preprod-fund").addEventListener("submit", run(async (event) => {
+fund.addEventListener("submit", run(async (event) => {
   requireDeployment();
   const fields = new FormData(event.currentTarget);
   const provider = fields.get("provider").trim();
   if (!isPaymentAddress(provider)) throw new Error("Enter a valid provider testnet payment address.");
-  const result = await transact("fund", {
+  const terms = {
     provider,
     minimum: amount(fields.get("minimum")), maximum: amount(fields.get("maximum")),
     balance: amount(fields.get("balance")), interval: fields.get("interval"), periods: fields.get("periods"),
-  });
-  setReference(result);
-  setView("manage");
-  show("Authorization submitted. Wait for confirmation before collecting or cancelling.");
+  };
+  if (terms.minimum > terms.maximum || terms.balance < terms.maximum) {
+    throw new Error("Set a price cap at or above the minimum and cover it with the prepaid balance.");
+  }
+  if (editReference) {
+    await transact("cancel", { reference: editReference });
+    editReference = undefined;
+    setView("fund");
+    show("Cancellation submitted. Once the refund confirms, sign again to create the replacement.");
+  } else {
+    await transact("fund", terms);
+    createButton.disabled = true;
+    show("Subscription submitted. Refresh Home after the transaction confirms.");
+  }
   void refreshPortfolio();
 }));
 
 void restoreWallet();
+
+const motion = matchMedia("(prefers-reduced-motion: no-preference)");
+for (const hero of document.querySelectorAll(".hero, .wallet-dashboard-heading")) {
+  const art = hero.querySelector(".hero-art");
+  hero.addEventListener("pointermove", (event) => {
+    if (!motion.matches || event.pointerType !== "mouse") return;
+    const bounds = hero.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width - 0.5;
+    const y = (event.clientY - bounds.top) / bounds.height - 0.5;
+    art.style.translate = (x * 32) + "px " + (y * 22) + "px";
+  });
+  hero.addEventListener("pointerleave", () => {
+    art.style.translate = "";
+  });
+}
 
 manage.addEventListener("submit", run(async (event) => {
   requireDeployment();
@@ -410,6 +518,17 @@ manage.addEventListener("submit", run(async (event) => {
     return;
   }
   const data = action === "collect" ? { reference, amount: amount(fields.get("amount")) } : { reference };
+  if (action === "cancel") {
+    const answer = await Swal.fire({
+      target: dialog,
+      icon: "warning",
+      title: "Cancel this subscription?",
+      text: "Lace will ask you to sign a transaction that returns the remaining balance to the customer.",
+      confirmButtonText: "Continue to Lace",
+      showCancelButton: true,
+    });
+    if (!answer.isConfirmed) return;
+  }
   const result = await transact(action, data);
   if (action === "collect") setReference(result);
   else $("preprod-details").textContent = "Cancellation submitted for the selected authorization.";

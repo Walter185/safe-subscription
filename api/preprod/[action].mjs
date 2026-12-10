@@ -11,7 +11,7 @@ export default async function handler(request, response) {
   }
   const action = request.query.action;
   if (action === "config" && request.method === "GET") {
-    if (!configured || !process.env.SAFE_SUBSCRIPTION_SETTINGS_DEPLOYMENT) {
+    if (!configured) {
       return response.status(200).json({ configured });
     }
     const { defaultPreprodDeployment } = await import("../../off-chain/preprod.mjs");
