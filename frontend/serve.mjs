@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { loadEnvFile } from "node:process";
 import { fileURLToPath } from "node:url";
+import { providerLabelCookie, providerLabelSession } from "../off-chain/provider-label-cookie.mjs";
 
 const routes = new Map([
   ["/", ["index.html", "text/html"]],
@@ -62,6 +63,11 @@ async function preprodRequest(request, response, action) {
     json(response, 405, { error: "Use a JSON POST request." });
     return;
   }
+  if (action === "labels-logout") {
+    response.setHeader("Set-Cookie", providerLabelCookie(undefined, false));
+    json(response, 200, { cleared: true });
+    return;
+  }
   if (!preprodConfigured) {
     json(response, 503, { error: "Set BLOCKFROST_PREPROD_PROJECT_ID to a Preprod project key in the local .env." });
     return;
@@ -80,7 +86,15 @@ async function preprodRequest(request, response, action) {
       json(response, 200, { configured: true, provider: providerName, height, deployment: sharedDeployment, labelsConfigured });
       return;
     }
-    json(response, 200, await preprod.run(action, await readBody(request), "http://" + hostname));
+    const body = await readBody(request);
+    if (action === "labels-list" || action === "labels-save") body.session = providerLabelSession(request.headers.cookie);
+    const result = await preprod.run(action, body, "http://" + hostname);
+    if (action === "labels-session") {
+      response.setHeader("Set-Cookie", providerLabelCookie(result.session, false));
+      json(response, 200, { connected: true });
+      return;
+    }
+    json(response, 200, result);
   } catch (error) {
     const message = error?.message ?? "The Preprod request failed.";
     const safeMessage = projectId ? message.split(projectId).join("[redacted]") : message;

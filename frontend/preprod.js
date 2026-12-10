@@ -116,6 +116,7 @@ async function api(action, body) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    keepalive: action === "labels-logout",
   } : undefined);
   if (!response.headers.get("Content-Type")?.includes("application/json")) {
     throw new Error("This hosted preview has no Preprod backend. Start the local server to submit transactions.");
@@ -148,6 +149,7 @@ async function connect({ closeOnSuccess = false, newSubscription = false } = {})
     dialog.close();
     $("open-preprod").focus();
     void refreshProvider().then(async () => {
+      await restoreProviderLabels(candidate, address);
       await showPreprodWelcome(newSubscription);
       if (newSubscription && wallet === candidate && !dialog.open) {
         await openWallet("fund");
@@ -156,6 +158,7 @@ async function connect({ closeOnSuccess = false, newSubscription = false } = {})
     return;
   }
   await refreshProvider();
+  await restoreProviderLabels(candidate, address);
 }
 
 async function showPreprodWelcome(newSubscription = false) {
@@ -238,10 +241,11 @@ async function syncProviderLabels() {
   if (toTestnetAddress(changeAddress) !== address) throw new Error("The Lace account changed. Reconnect it first.");
   const challenge = await api("labels-challenge", { address });
   const proof = await signingWallet.signData(changeAddress, challenge.message);
-  const { session } = await api("labels-session", { challenge: challenge.challenge, proof });
-  const records = await api("labels-list", { session });
   if (wallet !== signingWallet) return;
-  labelSession = session;
+  await api("labels-session", { challenge: challenge.challenge, proof });
+  const records = await api("labels-list", { address });
+  if (wallet !== signingWallet) return;
+  labelSession = true;
   const prefix = providerLabelKey(address, "");
   const remote = new Set(records.map(({ provider_address }) => provider_address));
   for (const { provider_address, label } of records) {
@@ -249,11 +253,28 @@ async function syncProviderLabels() {
   }
   for (const key of Object.keys(localStorage)) {
     if (!key.startsWith(prefix) || remote.has(key.slice(prefix.length))) continue;
-    await api("labels-save", { session, provider: key.slice(prefix.length), label: localStorage.getItem(key) });
+    await api("labels-save", { address, provider: key.slice(prefix.length), label: localStorage.getItem(key) });
   }
   renderDashboardMode();
   await refreshPortfolio();
   $("provider-label-sync-status").textContent = "Provider names synced.";
+}
+
+async function restoreProviderLabels(activeWallet, address) {
+  if (!labelsConfigured || wallet !== activeWallet) return;
+  try {
+    const records = await api("labels-list", { address });
+    if (wallet !== activeWallet) return;
+    for (const { provider_address, label } of records) {
+      localStorage.setItem(providerLabelKey(address, provider_address), label);
+    }
+    labelSession = true;
+    renderDashboardMode();
+    $("provider-label-sync-status").textContent = "Provider names synced.";
+    void refreshPortfolio();
+  } catch {
+    // An expired sync session does not affect the Lace connection.
+  }
 }
 
 async function refreshPortfolio() {
@@ -448,6 +469,8 @@ $("portfolio-fund").addEventListener("click", startSubscription);
 $("demo-new-subscription").addEventListener("click", startSubscription);
 $("portfolio-refresh").addEventListener("click", () => void refreshProvider());
 $("sync-provider-labels").addEventListener("click", async (event) => {
+  if (busy) return;
+  busy = true;
   const button = event.currentTarget;
   button.disabled = true;
   try {
@@ -455,6 +478,7 @@ $("sync-provider-labels").addEventListener("click", async (event) => {
   } catch (error) {
     $("provider-label-sync-status").textContent = error?.message || "Provider name sync failed.";
   } finally {
+    busy = false;
     button.disabled = false;
   }
 });
@@ -488,8 +512,9 @@ $("connect-lace").addEventListener("click", run(() => connect({
   closeOnSuccess: walletOnly,
   newSubscription: continueToSubscription,
 })));
-function disconnectWallet() {
+async function disconnectWallet() {
   if (busy) return;
+  busy = true;
   wallet = undefined;
   walletAddress = undefined;
   $("portfolio-submission").hidden = true;
@@ -505,6 +530,13 @@ function disconnectWallet() {
   renderWallet();
   show("");
   $("open-preprod").focus();
+  try {
+    await api("labels-logout", {});
+  } catch {
+    // Clearing the local wallet still prevents reconnecting automatically.
+  } finally {
+    busy = false;
+  }
 }
 $("header-disconnect-lace").addEventListener("click", disconnectWallet);
 $("copy-lace-address").addEventListener("click", run(async () => {
@@ -601,7 +633,7 @@ fund.addEventListener("submit", run(async (event) => {
       }
       if (labelSession) {
         try {
-          await api("labels-save", { session: labelSession, provider, label: providerName });
+          await api("labels-save", { address: walletAddress, provider, label: providerName });
         } catch {
           labelSession = undefined;
           renderDashboardMode();

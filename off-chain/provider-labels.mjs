@@ -87,6 +87,9 @@ export function createProviderLabels(secret) {
       return { session: issue({ purpose: "session", owner: claims.owner, origin, expires: Date.now() + 3_600_000 }) };
     }
     const { owner } = claimsFor(body.session, "session", origin);
+    if (typeof body.address !== "string" || body.address.length > 120 || subscriptionPaymentKey(body.address) !== owner) {
+      throw new Error("The provider name session belongs to a different Lace account.");
+    }
     if (action === "labels-list") {
       const params = new URLSearchParams({ owner_key: "eq." + owner, select: "provider_address,label" });
       return (await request("wallet_provider_labels?" + params)).json();

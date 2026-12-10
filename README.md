@@ -62,7 +62,7 @@ The Blockfrost key stays in the server environment. Lace signs the transactions,
 
 To sync provider names between browsers, apply the migration in `supabase/migrations` to a dedicated Supabase project. Set `SUPABASE_URL` and a server-only `SUPABASE_SECRET_KEY` in the local environment or the Vercel server environment. The server talks to the Data API and the migration restricts table access to the server role. The browser receives neither secret. Without this configuration, provider names stay in the current browser.
 
-On Home, choose **Sync provider names** and approve the Lace message. The server verifies the Cardano payment key, consumes the short-lived challenge once, and uses a temporary session to scope reads and writes. This message grants access to labels. Spending and billing permissions remain on Cardano.
+On Home, choose **Sync provider names** and approve the Lace message. The server verifies the Cardano payment key and consumes the short-lived challenge once. An HTTP-only cookie restores the sync session when the page reloads. It expires after one hour or is cleared when you disconnect. This message grants access to labels. Spending and billing permissions remain on Cardano.
 
 ## Vercel preview
 

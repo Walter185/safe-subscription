@@ -1,3 +1,5 @@
+import { providerLabelCookie, providerLabelSession } from "../../off-chain/provider-label-cookie.mjs";
+
 const providerKey = (process.env.BLOCKFROST_PREPROD_PROJECT_ID ?? "").trim();
 const signingSecret = process.env.SAFE_SUBSCRIPTION_SIGNING_SECRET ?? "";
 const configured = /^preprod[a-zA-Z0-9]+$/.test(providerKey) && signingSecret.length >= 32;
@@ -20,6 +22,10 @@ export default async function handler(request, response) {
   if (request.method !== "POST" || !request.headers["content-type"]?.startsWith("application/json")) {
     return response.status(405).json({ error: "Use a JSON POST request." });
   }
+  if (action === "labels-logout") {
+    response.setHeader("Set-Cookie", providerLabelCookie(undefined, true));
+    return response.status(200).json({ cleared: true });
+  }
   if (!configured) {
     return response.status(503).json({ error: "The hosted Preprod provider is not configured. The local demo remains available." });
   }
@@ -32,7 +38,13 @@ export default async function handler(request, response) {
       const { createPreprod } = await import("../../off-chain/preprod.mjs");
       preprod = createPreprod(providerKey, signingSecret);
     }
-    return response.status(200).json(await preprod.run(action, body, "https://" + request.headers.host));
+    if (action === "labels-list" || action === "labels-save") body.session = providerLabelSession(request.headers.cookie);
+    const result = await preprod.run(action, body, "https://" + request.headers.host);
+    if (action === "labels-session") {
+      response.setHeader("Set-Cookie", providerLabelCookie(result.session, true));
+      return response.status(200).json({ connected: true });
+    }
+    return response.status(200).json(result);
   } catch (error) {
     const message = error?.message ?? "The Preprod request failed.";
     return response.status(400).json({
