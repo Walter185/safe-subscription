@@ -18,7 +18,7 @@ let walletAddress;
 let deployment;
 let providerReady = false;
 let view;
-let walletView = false;
+let demoView = false;
 let portfolioRequest = 0;
 let walletOnly = true;
 let busy = false;
@@ -135,7 +135,7 @@ async function connect({ closeOnSuccess = false } = {}) {
   if (!isPaymentAddress(address)) throw new Error("Use a Lace testnet address controlled by a payment key.");
   wallet = candidate;
   walletAddress = address;
-  walletView = true;
+  demoView = false;
   rememberWallet(true);
   renderWallet();
   if (closeOnSuccess && dialog.open) {
@@ -194,10 +194,10 @@ function amount(value) {
 const ada = (lovelace) => amountFormat.format(lovelace / 1_000_000) + " tADA";
 
 function renderDashboardMode() {
-  const visible = !!walletAddress && walletView;
-  $("wallet-dashboard").hidden = !visible;
-  $("demo-dashboard").hidden = visible;
-  $("return-to-wallet").hidden = !walletAddress || visible;
+  $("guest-home").hidden = !!walletAddress || demoView;
+  $("wallet-dashboard").hidden = !walletAddress || demoView;
+  $("demo-dashboard").hidden = !demoView;
+  $("return-to-wallet").hidden = !walletAddress || !demoView;
   $("portfolio-address").textContent = walletAddress ? $("lace-address").textContent : "";
   $("portfolio-address").title = walletAddress ?? "";
 }
@@ -206,7 +206,7 @@ async function refreshPortfolio() {
   const request = ++portfolioRequest;
   const list = $("portfolio-list");
   const message = $("portfolio-status");
-  if (!walletAddress || !walletView) return;
+  if (!walletAddress || demoView) return;
   list.replaceChildren();
   if (!providerReady) {
     message.textContent = "Preprod is unavailable on this deployment.";
@@ -365,6 +365,7 @@ function openEdit(entry) {
 }
 
 $("open-preprod").addEventListener("click", () => void openWallet(undefined, { connectionOnly: true }));
+$("guest-connect").addEventListener("click", () => void openWallet(undefined, { connectionOnly: true }));
 $("portfolio-fund").addEventListener("click", () => {
   editReference = undefined;
   fund.reset();
@@ -376,20 +377,22 @@ for (const control of document.querySelectorAll("[data-home]")) {
   control.addEventListener("click", (event) => {
     if (control.matches("a") && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
     event.preventDefault();
-    walletView = !!walletAddress;
+    demoView = false;
     renderDashboardMode();
-    if (walletView) void refreshPortfolio();
-    $(walletView ? "wallet-dashboard-title" : "page-title").focus();
+    if (walletAddress) void refreshPortfolio();
+    $(walletAddress ? "wallet-dashboard-title" : "guest-title").focus();
   });
 }
-$("portfolio-demo").addEventListener("click", () => {
-  walletView = false;
-  ++portfolioRequest;
-  renderDashboardMode();
-  $("return-to-wallet").focus();
-});
+for (const button of [$("guest-demo"), $("portfolio-demo")]) {
+  button.addEventListener("click", () => {
+    demoView = true;
+    ++portfolioRequest;
+    renderDashboardMode();
+    $("page-title").focus();
+  });
+}
 $("return-to-wallet").addEventListener("click", () => {
-  walletView = true;
+  demoView = false;
   renderDashboardMode();
   void refreshPortfolio();
   $("portfolio-refresh").focus();
@@ -401,7 +404,7 @@ function disconnectWallet() {
   if (busy) return;
   wallet = undefined;
   walletAddress = undefined;
-  walletView = false;
+  demoView = false;
   ++portfolioRequest;
   $("portfolio-list").replaceChildren();
   manage.reset();
