@@ -82,7 +82,7 @@ This demo keeps its state in browser storage. It checks the recipient, approved 
 2. The connection dialog closes after Lace connects and a first-time notice identifies the shared Settings deployment. **Home** shows the Lace balance, prepaid funds held in your subscriptions, active subscriptions, and relevant invoices. Each subscription shows the approved amount range, billing interval, and last paid period. **Refresh** reloads the displayed data. Reloading the page restores the wallet if Lace still authorizes this site. Use **Disconnect** in the header to end the session.
 3. As the customer, select **New subscription**, enter the provider's Preprod payment address and optionally a name, set the approved range, prepaid balance and billing schedule, and select **Create with Lace**. After submission, the form closes and Home shows the Cardano explorer link. Open **Details** to inspect the terms and the unspent output reference.
 4. Switch to the approved provider's wallet in Lace, then open **Lace connected → Reconnect Lace**. The same subscription now shows **Your role: Provider**. Issue and collect an invoice from Home, or use **Collect / details** to collect directly from the subscription. A successful collection produces a new output reference.
-5. Reconnect as the customer. Use **Cancel** to recover the unused balance. **Edit** prefills a replacement with the existing terms and requires two signatures. Cancel the original, wait for the refund, then create the replacement.
+5. Reconnect as the customer. Use **Cancel** to recover the unused balance. After submission the dialog closes and Home shows the refund transaction link. **Edit** prefills a replacement with the existing terms and requires two signatures. Cancel the original, wait for the refund, then create the replacement.
 
 The browser reads the connected wallet balance through Lace. Cardano records the funds and spending rules. The server prepares and submits transactions, and Lace holds the payment keys and signs. The public Koios endpoint does not require a provider key.
 
@@ -124,7 +124,7 @@ An existing `BLOCKFROST_PREPROD_PROJECT_ID` can be used instead of Koios by leav
 
 The generated gift-card template passed the full local suite on commit `144aab0`. A targeted Linux run on commit `a771c8f` passed all 18 Aiken tests, the Yaci smoke test, and the Safe Subscription integration test. Two test wallets funded the subscription, collected 10.50 ADA within an 11 ADA cap, rejected an over-cap and duplicate charge, and returned the remaining 39.50 ADA on cancellation.
 
-The hosted v0.1.0 build was checked against the live Koios Preprod endpoint and Supabase. A test payment key completed the Lace-compatible challenge and read its private invoice list. The real Preprod deposit below is confirmed, and the first invoice collection and cancellation with the two real test wallets remain pending.
+The hosted v0.1.0 build was checked against the live Koios Preprod endpoint and Supabase. A test payment key completed the Lace-compatible challenge and read its private invoice list. The Preprod funding and cancellation below are confirmed. The first invoice collection with the two real test wallets remains pending.
 
 [Local verification evidence and reproduction steps](docs/local-verification.md)
 
@@ -133,9 +133,10 @@ The hosted v0.1.0 build was checked against the live Koios Preprod endpoint and 
 | Settings deployment | [Confirmed in Preprod block 5513445](https://preprod.cardanoscan.io/transaction/45c5162b95e2c239d2ee1b5a1e1851fbf61bbfe9f49a56067112d46e56bdecad), output index `0` |
 | Settings script address | `addr_test1wq4weklpke0x5tq4ajgh2sxyys2wlqflscc9q7dwcqcmgtqltmf08` |
 | Settings minting policy ID | `2aecdbe1b65e6a2c15ec917540c42414ef813f86305079aec031b42c` |
-| Subscription spending script address | `addr_test1wpwrrttc007ls6l9y4xugh97jepanqzrfnhfht9h68fqvqszuvn49`, derived using the confirmed Settings policy. Funding is confirmed. Spend verification is pending. |
+| Subscription spending script address | `addr_test1wpwrrttc007ls6l9y4xugh97jepanqzrfnhfht9h68fqvqszuvn49`, derived using the confirmed Settings policy. Funding and cancellation are confirmed. |
 | Frontend command and env template | `just frontend`; see the root [`.env.example`](.env.example) |
 | Confirmed subscription funding | [20 tADA in Preprod block 5513624](https://preprod.cardanoscan.io/transaction/4c6ba020abcc50204744c32624c1840e263d14e061c2ef0f83536c7c161ba5d4), output index `0`. The approved daily charge is 10–11 tADA. |
+| Confirmed cancellation and refund | [20 tADA returned to the customer in Preprod block 5513946](https://preprod.cardanoscan.io/transaction/870a1d4ecf15837e1c369aac08197c675cb4e9b7a356cb3f84f54a5facc186bc), refund output index `0`. |
 
 The shared deployment below loads by default. Use it in **Advanced → Import** when no deployment is selected or as the JSON value of `SAFE_SUBSCRIPTION_SETTINGS_DEPLOYMENT` to pin it explicitly:
 

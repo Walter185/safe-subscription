@@ -369,7 +369,7 @@ async function refreshPortfolio() {
     updatePortfolioMetrics(entries);
     message.textContent = entries.length ? "" : "This wallet has no unspent authorizations on this contract.";
     const submission = $("portfolio-submission");
-    if (!submission.hidden && entries.some((entry) =>
+    if (!submission.hidden && submission.dataset.action === "fund" && entries.some((entry) =>
       entry.reference.txHash === submission.dataset.txHash)) {
       $("portfolio-submission-status").textContent = "Subscription confirmed on Cardano Preprod.";
     }
@@ -755,6 +755,17 @@ function setReference(result) {
   $("preprod-terms").textContent = "";
 }
 
+function returnToPortfolio(action, result, message) {
+  const submission = $("portfolio-submission");
+  submission.dataset.action = action;
+  submission.dataset.txHash = result.txHash;
+  $("portfolio-submission-status").textContent = message;
+  $("portfolio-submission-link").href = link.href;
+  submission.hidden = false;
+  dialog.close();
+  $("portfolio-refresh").focus();
+}
+
 invoiceForm.addEventListener("submit", run(async () => {
   const fields = new FormData(invoiceForm);
   await api("invoice-issue", {
@@ -813,13 +824,7 @@ fund.addEventListener("submit", run(async (event) => {
   } else {
     const result = await transact("fund", terms);
     createButton.disabled = true;
-    const submission = $("portfolio-submission");
-    submission.dataset.txHash = result.txHash;
-    $("portfolio-submission-status").textContent = "Subscription submitted. Refresh to check confirmation.";
-    $("portfolio-submission-link").href = link.href;
-    submission.hidden = false;
-    dialog.close();
-    $("portfolio-refresh").focus();
+    returnToPortfolio("fund", result, "Subscription submitted. Refresh to check confirmation.");
     if (providerName) {
       try {
         localStorage.setItem(providerLabelKey(walletAddress, provider), providerName);
@@ -885,8 +890,11 @@ manage.addEventListener("submit", run(async (event) => {
     if (!answer.isConfirmed) return;
   }
   const result = await transact(action, data);
-  if (action === "collect") setReference(result);
-  else $("preprod-terms").textContent = "Cancellation submitted for the selected authorization.";
-  show(action === "collect" ? "Charge submitted. Use the new output reference after confirmation." : "Cancellation submitted.");
+  if (action === "cancel") {
+    returnToPortfolio("cancel", result, "Cancellation submitted. Follow the Cardano transaction to check the refund.");
+  } else {
+    setReference(result);
+    show("Charge submitted. Use the new output reference after confirmation.");
+  }
   void refreshPortfolio();
 }));
