@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Manage recurring payments with provider-specific authorizations and spending caps.">
     <link rel="stylesheet" href="./styles.css">
+    <script defer src="./vendor/sweetalert2.all.min.js"></script>
     <script type="module" src="./app.js"></script>
     <script type="module" src="./preprod.js"></script>
     <title>Safe Subscription</title>
@@ -34,7 +35,7 @@
       </dl>
       <div class="dashboard">
         <section class="ledger" aria-labelledby="ledger-title">
-          <div class="section-header"><div><h2 id="ledger-title">Your authorizations</h2><p>Control who can charge you and how much.</p></div></div>
+          <div class="section-header"><div><h2 id="ledger-title">Your authorizations</h2><p>Control who can charge you and how much.</p></div><button class="button button-outline" id="low-balance-demo" type="button">Try low-balance demo</button></div>
           <div class="filters" role="group" aria-label="Filter authorizations">
             <button type="button" data-filter="all" aria-pressed="true">All</button>
             <button type="button" data-filter="active" aria-pressed="false">Active</button>

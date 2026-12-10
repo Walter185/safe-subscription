@@ -155,6 +155,8 @@ input, select { border: 1px solid #cddbf0; color: var(--ink); background: #fff; 
 .wallet-inline-form { display: flex; align-items: end; gap: 7px; margin-top: 8px; }
 .wallet-inline-form label { flex: 1; margin-bottom: 0; }
 .transaction-link { color: var(--accent-dark); font-weight: 700; font-size: .86rem; }
+.swal2-popup.balance-alert { border-radius: 16px; }
+.balance-alert .swal2-title { font-family: Chivo, system-ui, sans-serif; font-size: 1.4rem; }
 
 @media (max-width: 790px) {
   .topbar-inner, .workspace, .footer-inner { width: min(100% - 36px, 1180px); }
@@ -182,6 +184,7 @@ input, select { border: 1px solid #cddbf0; color: var(--ink); background: #fff; 
   .metric dd { font-size: 1.15rem; }
   .metric dd small { font-size: .65rem; }
   .detail, .activity { padding: 14px; }
+  .ledger .section-header { flex-wrap: wrap; }
   .footer-inner { flex-direction: column; align-items: flex-start; gap: 9px; }
   .footer-brand { gap: 6px 10px; }
 }

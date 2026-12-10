@@ -121,6 +121,40 @@ function chargeError(entry, amount, address) {
   return "";
 }
 
+function balanceAlert(entry) {
+  if (statusOf(entry) !== "Active") return;
+
+  let alert;
+  if (entry.balance < entry.min) {
+    alert = {
+      icon: "error",
+      title: "Insufficient prepaid balance",
+      text: entry.name + " has " + ada(entry.balance) + " left. The minimum charge is " + ada(entry.min) + ", so no charge can go through.",
+    };
+  } else if (entry.balance < 2 * entry.max) {
+    alert = {
+      icon: "warning",
+      title: "Low prepaid balance",
+      text: entry.balance < entry.max
+        ? entry.name + " has " + ada(entry.balance) + " left. A smaller charge may fit, but the " + ada(entry.max) + " price cap is no longer covered."
+        : entry.name + " has " + ada(entry.balance) + " left, enough for only one more charge at the " + ada(entry.max) + " price cap.",
+    };
+  }
+
+  if (alert) {
+    if (globalThis.Swal) {
+      void globalThis.Swal.fire({
+        ...alert,
+        confirmButtonText: "Got it",
+        confirmButtonColor: "#0033ad",
+        customClass: { popup: "balance-alert" },
+      });
+    } else {
+      window.alert(alert.title + "\n\n" + alert.text);
+    }
+  }
+}
+
 function chargeForm(entry, message) {
   const form = node("form", "charge");
   const destination = node("input");
@@ -157,6 +191,7 @@ function chargeForm(entry, message) {
     record(entry.name + " charge approved", ada(value) + " · Period " + (entry.period + 1));
     render("Simulated charge approved.");
     $("detail").querySelector("[type=submit]")?.focus();
+    balanceAlert(entry);
   });
   return form;
 }
@@ -195,6 +230,7 @@ function renderDetail(message) {
       save();
       render("Demo advanced by one billing period.");
       ($("detail").querySelector(".period-button") ?? $("detail").querySelector(".text-button"))?.focus();
+      balanceAlert(entry);
     }));
   } else if (status === "Expired") {
     details.append(node("p", "empty", "This authorization has expired. Cancel it to recover the unused balance."));
@@ -239,6 +275,29 @@ document.querySelectorAll("[data-filter]").forEach((control) => control.addEvent
 
 document.querySelectorAll("[data-close]").forEach((control) =>
   control.addEventListener("click", () => control.closest("dialog").close()));
+
+$("low-balance-demo").addEventListener("click", () => {
+  const entry = {
+    id: crypto.randomUUID(),
+    name: "Balance Demo",
+    address: demoAddress(4),
+    min: 5 * unit,
+    max: 6 * unit,
+    balance: 10 * unit,
+    paid: 0,
+    interval: 30,
+    periods: 6,
+    period: 0,
+    lastPaid: -1,
+    cancelled: false,
+  };
+  state.entries.unshift(entry);
+  filter = "all";
+  selected = entry.id;
+  record(entry.name + " authorization created", ada(entry.balance) + " prepaid");
+  render("Advance the demo period to check the balance. Then test a 6 tADA charge.");
+  $("detail").querySelector(".period-button")?.focus();
+});
 
 const form = $("authorization-form");
 $("new-authorization").addEventListener("click", () => {

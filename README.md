@@ -39,7 +39,9 @@ just clean    # Remove build artifacts
 
 ## Frontend demo
 
-Run `just frontend` from the repository root and open `http://127.0.0.1:4173`. On Windows, `node frontend/serve.mjs` also starts the demo directly. Use a seeded authorization to test a charge, advance its simulated billing period, or cancel it. To create another authorization, use a Cardano testnet payment address from a test wallet or from a seeded provider in the dashboard.
+From the repository root, run `npm ci --prefix frontend` once and then `just frontend`. Open `http://127.0.0.1:4173`. On Windows, `node frontend/serve.mjs` also starts the demo directly. Use a seeded authorization to test a charge, advance its simulated billing period, or cancel it. To create another authorization, use a Cardano testnet payment address from a test wallet or from a seeded provider in the dashboard.
+
+To see both balance alerts, select **Try low-balance demo** and **Advance demo period**. The 10 tADA reserve triggers a warning because it covers only one charge at the 6 tADA cap. Test a charge of 6 tADA to lower the reserve to 4 tADA. The next balance check reports that the remaining amount is below the 5 tADA minimum. Advancing the period does not charge the authorization.
 
 This demo keeps its state in browser storage. It checks the recipient, approved range, balance, and billing period locally. It neither connects to a wallet nor submits transactions to Cardano.
 

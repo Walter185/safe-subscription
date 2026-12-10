@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "npm ci --prefix off-chain",
+  "installCommand": "npm ci --prefix off-chain && npm ci --prefix frontend",
   "buildCommand": "bash scripts/build-hosted.sh",
   "outputDirectory": "dist"
 }

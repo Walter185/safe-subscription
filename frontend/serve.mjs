@@ -10,6 +10,7 @@ const routes = new Map([
   ["/app.js", ["app.js", "text/javascript"]],
   ["/address.js", ["address.js", "text/javascript"]],
   ["/preprod.js", ["preprod.js", "text/javascript"]],
+  ["/vendor/sweetalert2.all.min.js", ["node_modules/sweetalert2/dist/sweetalert2.all.min.js", "text/javascript"]],
 ]);
 
 const host = "127.0.0.1";

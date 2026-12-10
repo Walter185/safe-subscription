@@ -1,0 +1,7 @@
+{
+  "name": "safe-subscription-frontend",
+  "private": true,
+  "dependencies": {
+    "sweetalert2": "11.26.26"
+  }
+}
