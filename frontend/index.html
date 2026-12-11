@@ -183,10 +183,11 @@
           <div class="field-grid">
             <label>Minimum charge (tADA)<input name="minimum" type="number" min="0.000001" step="0.000001" value="10" required></label>
             <label>Price cap (tADA)<input name="maximum" type="number" min="0.000001" step="0.000001" value="11" required></label>
-            <label>Prepaid balance (tADA)<input name="balance" type="number" min="0.000001" step="0.000001" value="50" required></label>
+            <label>Prepaid balance (tADA)<input name="balance" type="number" min="0.000001" step="0.000001" value="50" aria-describedby="edit-balance-note" required></label>
             <label>Billing interval<select name="interval"><option value="1">Every day</option><option value="7">Every 7 days</option><option value="30" selected>Every 30 days</option><option value="90">Every 90 days</option></select></label>
             <label>Number of billing periods<input name="periods" type="number" min="1" max="120" step="1" value="6" required></label>
           </div>
+          <p class="wallet-meta" id="edit-balance-note" hidden></p>
           <button class="button button-primary" type="submit">Create with Lace</button>
         </form>
       </section>

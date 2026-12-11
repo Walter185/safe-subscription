@@ -89,6 +89,8 @@ function setView(next) {
   }[view] ?? (walletOnly ? "Preprod wallet" : "Preprod authorizations");
   $("wallet-intro").hidden = !!view;
   createButton.textContent = editReference ? "Save changes" : "Create with Lace";
+  fund.elements.balance.readOnly = !!editReference;
+  $("edit-balance-note").hidden = !editReference;
   for (const action of ["fund", "manage", "top-up", "invoice", "invoice-payment"]) {
     $("preprod-" + action + "-panel").hidden = view !== action;
   }
@@ -709,7 +711,10 @@ function openEdit(entry) {
   fund.elements.provider.value = terms.provider;
   fund.elements.minimum.value = terms.minimum / 1_000_000;
   fund.elements.maximum.value = terms.maximum / 1_000_000;
-  fund.elements.balance.value = Math.max(balance, terms.maximum) / 1_000_000;
+  fund.elements.balance.value = balance / 1_000_000;
+  $("edit-balance-note").textContent = entry.supportsTopUp
+    ? "Use Add prepaid balance on the subscription card to add funds."
+    : "This subscription uses the original contract, which cannot accept a top-up.";
   fund.elements.interval.value = String(days);
   fund.elements.periods.value = Math.max(1, remaining);
   originalEditTerms = JSON.stringify(fundTerms(new FormData(fund)));
@@ -930,23 +935,12 @@ async function saveProviderName(provider, name) {
   }
 }
 
-fund.addEventListener("submit", run(async (event) => {
+const submitFunding = run(async (event) => {
   requireDeployment();
   const fields = new FormData(event.currentTarget);
   const providerName = fields.get("providerName").trim();
   const terms = fundTerms(fields);
-  if (editReference && JSON.stringify(terms) === originalEditTerms) {
-    if (!providerName || providerName === providerLabel({ customer: walletAddress, provider: terms.provider })) {
-      show("Enter a new provider name or change the subscription terms.");
-      return;
-    }
-    await saveProviderName(terms.provider, providerName);
-    dialog.close();
-    $("portfolio-refresh").focus();
-    void refreshPortfolio();
-    return;
-  }
-  if (terms.minimum > terms.maximum || terms.balance < terms.maximum) {
+  if (terms.minimum > terms.maximum || !editReference && terms.balance < terms.maximum) {
     throw new Error("Set a price cap at or above the minimum and cover it with the prepaid balance.");
   }
   if (editReference) {
@@ -961,6 +955,7 @@ fund.addEventListener("submit", run(async (event) => {
     if (!answer.isConfirmed) return;
     await transact("cancel", { reference: editReference });
     editReference = undefined;
+    fund.elements.balance.value = Math.max(terms.balance, terms.maximum) / 1_000_000;
     setView("fund");
     show("Cancellation submitted. Once the refund confirms, sign again to create the replacement.");
   } else {
@@ -970,7 +965,39 @@ fund.addEventListener("submit", run(async (event) => {
     if (providerName) await saveProviderName(terms.provider, providerName);
   }
   void refreshPortfolio();
-}));
+});
+
+fund.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const fields = new FormData(fund);
+  try {
+    const terms = fundTerms(fields);
+    if (!editReference || JSON.stringify(terms) !== originalEditTerms) {
+      if (busy) {
+        show("Complete or dismiss the pending Lace request before changing on-chain terms.", true);
+        return;
+      }
+      await submitFunding(event);
+      return;
+    }
+    const name = fields.get("providerName").trim();
+    if (!name || name === providerLabel({ customer: walletAddress, provider: terms.provider })) {
+      show("Enter a new provider name or change the subscription terms.");
+      return;
+    }
+    createButton.disabled = true;
+    try {
+      await saveProviderName(terms.provider, name);
+      dialog.close();
+      $("portfolio-refresh").focus();
+      void refreshPortfolio();
+    } finally {
+      createButton.disabled = false;
+    }
+  } catch (error) {
+    show(error.message, true);
+  }
+});
 
 void restoreWallet();
 
