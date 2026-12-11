@@ -102,7 +102,7 @@ async function preprodRequest(request, response, action) {
   } catch (error) {
     const message = error?.message ?? "The Preprod request failed.";
     const safeMessage = projectId ? message.split(projectId).join("[redacted]") : message;
-    json(response, 400, { error: safeMessage.slice(0, 600) });
+    json(response, error?.statusCode === 401 ? 401 : 400, { error: safeMessage.slice(0, 600) });
   }
 }
 

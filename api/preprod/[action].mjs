@@ -57,6 +57,6 @@ export default async function handler(request, response) {
   } catch (error) {
     const message = (error?.message ?? "The Preprod request failed.").split(signingSecret).join("[redacted]");
     const safeMessage = providerKey ? message.split(providerKey).join("[redacted]") : message;
-    return response.status(400).json({ error: safeMessage.slice(0, 600) });
+    return response.status(error?.statusCode === 401 ? 401 : 400).json({ error: safeMessage.slice(0, 600) });
   }
 }

@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { addWitnesses, BlockfrostProvider, KoiosProvider, TxBuilder } from "@meshsdk/core";
+import { addWitnesses, BlockfrostProvider, KoiosProvider, resolveTxHash, TxBuilder } from "@meshsdk/core";
 import { createProviderLabels, providerLabelsConfigured } from "./provider-labels.mjs";
 import { createSubscriptionInvoices } from "./subscription-invoices.mjs";
 import {
@@ -247,7 +247,16 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
           throw new Error("Lace did not return a valid witness set.");
         }
         const signed = await addWitnesses(entry.tx, body.witness);
-        const txHash = await provider.submitTx(signed);
+        let txHash;
+        try {
+          txHash = await provider.submitTx(signed);
+        } catch (error) {
+          const expectedHash = resolveTxHash(signed);
+          const existing = await provider.fetchTxInfo(expectedHash).catch(() => null);
+          if (existing?.hash !== expectedHash || existing.validContract !== true
+            || !(Number(existing.blockHeight) > 0)) throw error;
+          txHash = expectedHash;
+        }
         if (entry.result.invoiceId) {
           try {
             await invoices.recordPayment(entry.result.invoiceId, txHash);
@@ -266,7 +275,15 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
       if (action === "portfolio") {
         const entries = await Promise.all([contract(body.deployment), contract(body.deployment, true)]
           .map((instance) => instance.portfolio(body.address)));
-        return entries.flat().sort((left, right) => right.terms.startsAt - left.terms.startsAt);
+        const portfolio = entries.flat();
+        if (body.invoiceReferences === true) {
+          const instance = contract(body.deployment);
+          await Promise.all(portfolio.filter((entry) => entry.role.includes("Provider") && entry.supportsTopUp)
+            .map(async (entry) => {
+              entry.invoiceReference = await subscriptionRoot(instance, entry.reference, body.deployment).catch(() => null);
+            }));
+        }
+        return portfolio.sort((left, right) => right.terms.startsAt - left.terms.startsAt);
       }
 
       if (!["setup", "fund", "collect", "cancel", "top-up", "amend"].includes(action)) throw new Error("Unknown Preprod action.");

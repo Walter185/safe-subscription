@@ -2,9 +2,9 @@
 
 *One approved provider. One charge per billing period. A price cap you control.*
 
-**v1.7.1 (release candidate)** · Cardano DevX Hackathon
+**v1.7.2** · Cardano DevX Hackathon
 
-The hosted release is v1.6 until the v1.7 deployment is verified. All current transactions use Cardano Preprod and test ADA (tADA).
+The hosted app uses Cardano Preprod and test ADA (tADA).
 
 [Open Safe Subscription on Cardano Preprod](https://safe-subscription.vercel.app/)
 
@@ -18,6 +18,10 @@ Safe Subscription lets a customer pre-fund recurring ADA payments for one approv
 
 The project started with the [cardano-init](https://github.com/input-output-hk/cardano-init) gift-card scaffold. Safe Subscription adds an Aiken recurring-payment validator, a Lace dashboard, and private invoices. It reuses IOG's [contracts-library](https://github.com/input-output-hk/contracts-library) Settings contract to gate collections. See the [subscription specification](spec/safe-subscription.md) for the on-chain rules.
 
+## What's new in v1.7.2
+
+Providers issue invoices from a subscription card and collect them from **Home → Invoices**. The card links to an existing invoice for the current period, or shows the next billing date if the current period was charged. Direct collection is available under **Details → Advanced · Direct collection**.
+
 ## What's new in v1.7.1
 
 Submitted transactions are tracked in browser storage for the connected wallet. The dashboard checks Cardano every five seconds while a transaction is pending, links to the explorer, and refreshes the dashboard after confirmation. New transactions are temporarily blocked for that wallet. Providers see the next available invoice period when the current period is already paid. This release requires live Preprod acceptance testing; browser tracking is not a cross-device lock.
@@ -30,8 +34,6 @@ Submitted transactions are tracked in browser storage for the connected wallet. 
 - Wallet dashboard notification bell with an active-alert count and shortcuts to recharge affected subscriptions.
 - Provider-only editing of open invoice titles and optional details; amounts remain unchanged.
 - Explicit Preprod / Testnet identification and network-neutral introductory copy. Mainnet support is a future milestone, not an enabled feature.
-
-These changes are being tested locally. The existing v1.6 verification evidence below is retained; it does not certify v1.7.
 
 ## Architecture
 
@@ -100,7 +102,7 @@ This demo keeps its state in browser storage. It checks the recipient, approved 
 1. In the hosted app or your local instance, select **Connect Lace** with Cardano Preprod selected in Lace. Fund two distinct test wallets with tADA. To fund the new wallet, send it tADA from another Preprod wallet or paste its receiving address into the [official Cardano testnet faucet](https://docs.cardano.org/cardano-testnet/tools/faucet/) and select **Preprod**. Wait until Lace shows the balance.
 2. The connection dialog closes after Lace connects and a first-time notice identifies the shared Settings deployment. **Home** shows the Lace balance, prepaid funds held in your subscriptions, active subscriptions, and relevant invoices. Each subscription shows the approved amount range, billing interval, and last paid period. **Refresh** reloads the displayed data. Reloading the page restores the wallet if Lace still authorizes this site. Use the door-and-arrow **Disconnect Lace** button in the header to end the session.
 3. As the customer, select **New subscription**, enter the provider's Preprod payment address and optionally a name, set the approved range, prepaid balance and billing schedule, and select **Create with Lace**. After submission, the form closes and Home shows the Cardano explorer link. Open **Details** to inspect the terms and the unspent output reference.
-4. Switch to the approved provider's wallet in Lace, then open **Lace connected → Reconnect Lace**. The same subscription now shows **Your role: Provider**. Issue and collect an invoice from Home, or use **Collect / details** to collect directly from the subscription. A successful collection produces a new output reference.
+4. Switch to the approved provider's wallet in Lace, then open **Lace connected → Reconnect Lace**. The same subscription now shows **Your role: Provider**. Choose **Issue invoice**, then collect from **Home → Invoices**. While the payment is pending, Home shows the explorer link. Once Cardano confirms it, the invoice shows **Paid** and the subscription moves to a new output reference.
 5. Reconnect as the customer. Use **Cancel** to recover the unused balance. After submission the dialog closes and Home shows the refund transaction link. In **Edit**, select **Save changes** to save the provider name without a transaction. For changes to on-chain terms, sign once in Lace. Edits preserve the start date and last paid period and let you keep or increase the prepaid balance. An edit to an original subscription refunds and recreates it in that same transaction. For this first edit, the wallet needs enough available tADA to cover the full prepaid balance and fee.
 
 The browser reads the connected wallet balance through Lace. Cardano records the funds and spending rules. The server prepares and submits transactions, and Lace holds the payment keys and signs. The public Koios endpoint does not require a provider key.
@@ -130,7 +132,7 @@ To verify payment as the customer, connect the wallet that funded the subscripti
 
 The optional **Details** field is available when issuing an invoice. Invoices issued before the field was added display the recorded title without an additional detail.
 
-The provider enters the title and details through **Issue invoice**. The customer can read them in **Home → Invoices**. In v1.7, the approved provider can select **Edit invoice** while the invoice is open, before its billing period ends and before a payment hash or confirmation is recorded. Only the title (up to 120 characters) and optional details (up to 500 characters) can be changed. The amount is read-only. Customers cannot edit invoices, and invoices with submitted or confirmed payments cannot be edited. The API checks the wallet session and provider ownership; the database trigger additionally guards invoice text updates. Apply the invoice-edit SQL as a versioned migration after the invoice details migration before deploying v1.7. Use the search field to find an invoice by its title, details, or invoice number.
+The provider enters the title and details through **Issue invoice**. The customer can read them in **Home → Invoices**. In v1.7, the approved provider can select **Edit invoice** while the invoice is open, before its billing period ends and before a payment hash or confirmation is recorded. Only the title (up to 120 characters) and optional details (up to 500 characters) can be changed. The amount is read-only. Customers cannot edit invoices, and invoices with submitted or confirmed payments cannot be edited. The API checks the wallet session and provider ownership; the database trigger additionally guards invoice text updates. Apply the versioned invoice-text protection migration after the invoice details migration. Use the search field to find an invoice by its title, details, or invoice number.
 
 ### Adding prepaid balance
 
@@ -166,7 +168,7 @@ An existing `BLOCKFROST_PREPROD_PROJECT_ID` can be used instead of Koios by leav
 3. **Verify on Preprod.** Use separate customer and provider test wallets. Confirm an allowed increase, rejection of a charge above the cap, and return of the unspent balance after cancellation. Record the confirmed transaction hashes here.
 4. **Submit the verified commit.** Push the implementation, tests and updated README to GitHub. Enter the public repository URL and the verified commit SHA in the final submission form. A hosted frontend URL is optional under the [official rules](https://alwaystrue.io/terms-hackathon).
 
-### v1.7 release acceptance checklist
+### Hosted two-wallet acceptance checklist
 
 - [ ] Verify invoice-edit migration is recorded in the repository and applied to the intended database.
 - [ ] With separate customer and provider wallets, issue an invoice, edit its title and details, and verify the customer sees the changes without edit access.
@@ -175,7 +177,7 @@ An existing `BLOCKFROST_PREPROD_PROJECT_ID` can be used instead of Koios by leav
 - [ ] Verify Home and connected dashboard at 320 px, 375 px (iPhone SE), tablet and desktop widths without horizontal overflow.
 - [ ] Verify local and hosted delivery of `subscription-cards.css` and `balance-risk.js` with correct content types; include both in the Vercel build output.
 - [ ] Investigate the local `labels-list` HTTP 400 observed during wallet restoration and verify session recovery.
-- [ ] Run regression tests, update the verified commit and deploy v1.7 to the hosted Preprod environment.
+- [ ] Complete the two-wallet check on the hosted Preprod environment and record any new transaction hashes.
 
 ### Verification status
 
@@ -197,6 +199,7 @@ On hosted **v1.2** in Microsoft Edge, the customer approved private invoice acce
 | Frontend command and env template | `just frontend`; see the root [`.env.example`](.env.example) |
 | Confirmed subscription funding | [20 tADA in Preprod block 5513624](https://preprod.cardanoscan.io/transaction/4c6ba020abcc50204744c32624c1840e263d14e061c2ef0f83536c7c161ba5d4), output index `0`. The approved daily charge is 10–11 tADA. |
 | Confirmed cancellation and refund | [20 tADA returned to the customer in Preprod block 5513946](https://preprod.cardanoscan.io/transaction/870a1d4ecf15837e1c369aac08197c675cb4e9b7a356cb3f84f54a5facc186bc), refund output index `0`. |
+| Additional Preprod collection | [10 tADA confirmed in block 5516810](https://preprod.cardanoscan.io/transaction/8481722f56afef03095e506c5ba9239d9fb7d9c77beca50a847dc775bff53950). The script balance went from 100 to 90 tADA. The payment hash was absent from the invoice records when checked. |
 | Confirmed invoice collection | [10 tADA paid to the provider in Preprod block 5514754](https://preprod.cardanoscan.io/transaction/9f0c2fe436248cf2aa83b74e59baea372f4ac51f191a07ec1a92b93497732aed), payment output index `0`. The charge spent the [50 tADA subscription funding output](https://preprod.cardanoscan.io/transaction/25f0683d91a94008aee871fa441d51532f17e48fa355014413afd6ecd2241f72) and left 40 tADA in continuation output index `1`. |
 
 The shared deployment below loads by default. Use it in **Advanced → Import** when no deployment is selected or as the JSON value of `SAFE_SUBSCRIPTION_SETTINGS_DEPLOYMENT` to pin it explicitly:

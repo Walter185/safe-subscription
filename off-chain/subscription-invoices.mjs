@@ -42,8 +42,19 @@ export function createSubscriptionInvoices({ request, requireWalletSession, prov
       }),
     });
     const [invoice] = await result.json();
-    if (!invoice) throw new Error("An invoice already exists for this subscription and billing period.");
-    return { id: invoice.id };
+    if (invoice) return { id: invoice.id };
+    const duplicate = await request(url({
+      subscription_hash: "eq." + root.txHash,
+      subscription_index: "eq." + root.outputIndex,
+      billing_period: "eq." + period,
+      provider_key: "eq." + owner,
+      payment_hash: "is.null",
+      confirmed_at: "is.null",
+      select: "id",
+    }));
+    const [existing] = await duplicate.json();
+    if (existing) return { id: existing.id };
+    throw new Error("An invoice already exists for this subscription and billing period.");
   }
 
   async function list(body, origin) {
@@ -76,6 +87,7 @@ export function createSubscriptionInvoices({ request, requireWalletSession, prov
         issuedAt: row.issued_at,
         amount: row.amount_lovelace,
         period: row.billing_period + 1,
+        reference: { txHash: row.subscription_hash, outputIndex: row.subscription_index },
         role: row.provider_key === owner ? "Provider" : "Customer",
         status: row.confirmed_at ? "Paid" : failed ? "Failed" : row.payment_hash ? "Submitted"
           : Date.parse(row.period_ends_at) <= Date.now() ? "Expired" : "Open",

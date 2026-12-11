@@ -4,11 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Manage recurring payments with provider-specific authorizations and spending caps.">
-    <link rel="stylesheet" href="./styles.css?v=1.7.1">
-    <link rel="stylesheet" href="./subscription-cards.css?v=1.7.1">
+    <link rel="stylesheet" href="./styles.css?v=1.7.2">
+    <link rel="stylesheet" href="./subscription-cards.css?v=1.7.2">
     <script defer src="./vendor/sweetalert2.all.min.js"></script>
     <script type="module" src="./app.js"></script>
-    <script type="module" src="./preprod.js?v=1.7.1"></script>
+    <script type="module" src="./preprod.js?v=1.7.2"></script>
     <title>Safe Subscription</title>
   </head>
   <body>
@@ -148,7 +148,7 @@
           <span class="footer-credit">© 2026 · Developed by <strong>Walter Liendo</strong></span>
         </div>
         <nav class="footer-links" aria-label="Project links">
-          <span class="footer-version" aria-label="Version 1.7.1">v1.7.1</span>
+          <span class="footer-version" aria-label="Version 1.7.2">v1.7.2</span>
           <a href="https://github.com/Walter185/safe-subscription/blob/main/docs/local-verification.md">Local test results</a>
           <a href="https://github.com/Walter185/safe-subscription">GitHub</a>
         </nav>
@@ -243,20 +243,23 @@
         <button class="button button-primary" id="invoice-collect" type="button">Collect with Lace</button>
       </section>
       <section class="wallet-panel" id="preprod-manage-panel" aria-labelledby="manage-title" hidden>
-        <h3 id="manage-title">Manage an authorization</h3>
+        <h3 id="manage-title">Subscription terms</h3>
         <form id="preprod-manage">
           <div class="field-grid">
-            <label>Transaction hash<input name="hash" maxlength="64" pattern="[0-9a-fA-F]{64}" required spellcheck="false"></label>
-            <label>Output index<input name="index" type="number" min="0" max="65535" step="1" value="0" required></label>
+            <label>Transaction hash<input name="hash" readonly maxlength="64" pattern="[0-9a-fA-F]{64}" required spellcheck="false"></label>
+            <label>Output index<input name="index" readonly type="number" min="0" max="65535" step="1" value="0" required></label>
           </div>
           <p class="wallet-meta" id="preprod-details"></p>
           <p class="wallet-message" id="preprod-terms"></p>
-          <label id="collect-amount-field" hidden>Collect amount (tADA)<input name="amount" type="number" min="0.000001" step="0.000001"></label>
           <div class="dialog-actions wallet-actions">
-            <button class="button button-outline" type="submit" name="action" value="inspect">Inspect</button>
-            <button class="button button-primary" id="collect-subscription" type="submit" name="action" value="collect">Collect with Lace</button>
             <button class="button button-danger" id="cancel-subscription" type="submit" name="action" value="cancel">Cancel subscription</button>
           </div>
+          <details id="direct-collection" class="wallet-panel" hidden>
+            <summary>Advanced · Direct collection</summary>
+            <p class="wallet-meta">A direct charge consumes the billing period without issuing an invoice.</p>
+            <label>Collect amount (tADA)<input name="amount" type="number" min="0.000001" step="0.000001"></label>
+            <button class="button button-primary" id="collect-subscription" type="submit" name="action" value="collect">Collect directly with Lace</button>
+          </details>
         </form>
       </section>
       <details class="wallet-panel wallet-advanced" id="preprod-advanced" hidden>

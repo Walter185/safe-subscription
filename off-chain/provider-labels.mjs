@@ -57,11 +57,16 @@ export function createProviderLabels(secret) {
   }
 
   function requireWalletSession(body, origin) {
-    const { owner } = claimsFor(body.session, "dashboard-session", origin);
-    if (typeof body.address !== "string" || body.address.length > 120 || subscriptionPaymentKey(body.address) !== owner) {
-      throw new Error("The signed session belongs to a different Lace account.");
+    try {
+      const { owner } = claimsFor(body.session, "dashboard-session", origin);
+      if (typeof body.address !== "string" || body.address.length > 120 || subscriptionPaymentKey(body.address) !== owner) {
+        throw new Error("The signed session belongs to a different Lace account.");
+      }
+      return owner;
+    } catch (error) {
+      error.statusCode = 401;
+      throw error;
     }
-    return owner;
   }
 
   async function run(action, body, origin) {
@@ -98,6 +103,7 @@ export function createProviderLabels(secret) {
         expires: Date.now() + providerLabelSessionSeconds * 1000,
       }) };
     }
+    if (action === "labels-list" && !body.session) return { authorizationRequired: true };
     const owner = requireWalletSession(body, origin);
     if (action === "labels-list") {
       const params = new URLSearchParams({ owner_key: "eq." + owner, select: "provider_address,label" });

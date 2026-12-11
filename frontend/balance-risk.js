@@ -5,8 +5,9 @@ export function balanceRisk({ terms, balance, lastPaidPeriod }, now = Date.now()
   const next = Math.max(current, lastPaidPeriod + 1);
   const nextAt = terms.startsAt + next * terms.periodLength;
   if (nextAt >= terms.expiresAt) return null;
-  if (balance < terms.minimum) return { level: "critical", message: "Insufficient balance for the next payment." };
-  const covered = Math.floor(balance / terms.maximum);
+  if (balance <= terms.minimum) return { level: "critical", message: "Insufficient balance for the next payment." };
+  // A charge must leave a positive continuing balance.
+  const covered = Math.floor((balance - 1) / terms.maximum);
   const shortfallAt = terms.startsAt + (next + covered) * terms.periodLength;
   if (shortfallAt < terms.expiresAt && shortfallAt <= now + 30 * 86_400_000) {
     return { level: "warning", message: "Recharge soon: balance may run out within 30 days." };

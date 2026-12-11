@@ -1,6 +1,5 @@
 import { balanceRisk } from "./balance-risk.js";
 import { isPaymentAddress, toTestnetAddress } from "./address.js";
-import { showBalanceAlert } from "./balance-alert.js";
 
 const $ = (id) => document.getElementById(id);
 const storageKey = "safe-subscription-preprod-settings";
@@ -198,7 +197,7 @@ async function api(action, body) {
     throw new Error("This hosted preview has no Preprod backend. Start the local server to submit transactions.");
   }
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error ?? "The Preprod request failed.");
+  if (!response.ok) throw Object.assign(new Error(result.error ?? "The Preprod request failed."), { status: response.status });
   return result;
 }
 
@@ -453,14 +452,14 @@ async function unlockPrivateDashboard() {
 }
 
 function privateSessionNeedsApproval(error) {
-  return /sign in with lace|session.*expired|session belongs to a different|invalid wallet session/i.test(error?.message ?? "");
+  return error?.status === 401 || /sign in with lace|session.*expired|session belongs to a different|invalid wallet session/i.test(error?.message ?? "");
 }
 
 async function restoreProviderLabels(activeWallet, address) {
   if (!labelsConfigured || wallet !== activeWallet) return;
   try {
     const records = await api("labels-list", { address });
-    if (wallet !== activeWallet) return;
+    if (wallet !== activeWallet || records.authorizationRequired) return;
     cacheProviderLabels(records, address);
     labelSession = true;
     renderDashboardMode();
@@ -509,7 +508,7 @@ async function refreshPortfolio() {
   $("portfolio-wallet-balance").textContent = "—";
   updatePortfolioMetrics();
   void refreshWalletBalance(request, wallet, walletAddress);
-  void refreshInvoices();
+  const invoicesRequest = refreshInvoices();
   clearBalanceNotifications();
   list.replaceChildren();
   if (!providerReady) {
@@ -522,7 +521,9 @@ async function refreshPortfolio() {
   }
   message.textContent = "Loading authorizations for this wallet…";
   try {
-    const entries = await api("portfolio", { deployment, address: walletAddress });
+    const [entries, invoices] = await Promise.all([
+      api("portfolio", { deployment, address: walletAddress, invoiceReferences: !!labelSession }), invoicesRequest,
+    ]);
     if (request !== portfolioRequest) return;
     updatePortfolioMetrics(entries);
     message.textContent = entries.length ? "" : "This wallet has no unspent authorizations on this contract.";
@@ -576,40 +577,52 @@ async function refreshPortfolio() {
         button.addEventListener("click", handler);
         actions.append(button);
       }
-      async function openDetails() {
+      async function openDetails({ cancel = false } = {}) {
         setReference(entry.reference);
-        $("collect-amount-field").hidden = !provider;
+        const direct = $("direct-collection");
+        direct.hidden = cancel || !provider;
+        direct.open = false;
         manage.elements.amount.value = provider && entry.terms ? entry.terms.minimum / 1_000_000 : "";
         if (entry.terms) renderSubscriptionTerms(entry);
-        $("collect-subscription").hidden = !provider;
-        $("cancel-subscription").hidden = !customer;
+        $("cancel-subscription").hidden = !cancel;
         await openWallet("manage");
       }
-      action(provider ? "Collect / details" : "Details", openDetails);
-      if (provider && labelsConfigured && usesSharedDeployment() && entry.terms && Date.now() < entry.terms.expiresAt) {
+      action("Details", () => void openDetails());
+      if (provider && labelsConfigured && usesSharedDeployment() && entry.terms) {
         const now = Date.now();
-        const period = Math.floor((now - entry.terms.startsAt) / entry.terms.periodLength);
-        if (now < entry.terms.startsAt || period <= entry.lastPaidPeriod) {
-          const next = Math.max(entry.terms.startsAt, entry.terms.startsAt + (entry.lastPaidPeriod + 1) * entry.terms.periodLength);
+        const { startsAt, expiresAt, periodLength } = entry.terms;
+        const period = Math.floor((now - startsAt) / periodLength);
+        const currentInvoice = invoices?.find((invoice) => invoice.role === "Provider"
+          && sameReference(invoice.reference, entry.invoiceReference ?? entry.reference)
+          && invoice.period === period + 1);
+        if (now >= expiresAt || now < startsAt || period <= entry.lastPaidPeriod) {
           const info = document.createElement("span");
           info.className = "row-period";
-          info.textContent = next < entry.terms.expiresAt ? "Next invoice: " + new Date(next).toLocaleString() : "No billing periods remaining";
+          const next = Math.max(startsAt, startsAt + (entry.lastPaidPeriod + 1) * periodLength);
+          const paid = now >= startsAt && period <= entry.lastPaidPeriod;
+          info.textContent = (paid ? "Current billing period paid. " : "")
+            + (now < expiresAt && next < expiresAt
+              ? "Next billing period: " + new Date(next).toLocaleString() : "No billing periods remaining.");
           heading.append(info);
-          action("Issue invoice", () => {});
+          action("Issue invoice", () => {}, "button-primary");
           actions.lastElementChild.disabled = true;
-        } else action("Issue invoice", () => {
-          if (!labelSession) {
-            $("provider-label-sync-status").textContent = "Sign in with Lace to issue and view invoices.";
-            $("sync-provider-labels").focus();
-            return;
-          }
-          invoiceSelection = entry;
-          invoiceForm.reset();
-          invoiceForm.elements.amount.min = entry.terms.minimum / 1_000_000;
-          invoiceForm.elements.amount.max = entry.terms.maximum / 1_000_000;
-          invoiceForm.elements.amount.value = invoiceForm.elements.amount.min;
-          void openWallet("invoice");
-        });
+        } else if (currentInvoice) {
+          action("View invoice", () => focusInvoice(currentInvoice.id), "button-primary");
+        } else {
+          action("Issue invoice", () => {
+            if (!labelSession) {
+              $("provider-label-sync-status").textContent = "Sign in with Lace to issue and view invoices.";
+              $("sync-provider-labels").focus();
+              return;
+            }
+            invoiceSelection = entry;
+            invoiceForm.reset();
+            invoiceForm.elements.amount.min = entry.terms.minimum / 1_000_000;
+            invoiceForm.elements.amount.max = entry.terms.maximum / 1_000_000;
+            invoiceForm.elements.amount.value = invoiceForm.elements.amount.min;
+            void openWallet("invoice");
+          }, "button-primary");
+        }
       }
       if (customer) {
         if (entry.terms && Date.now() < entry.terms.expiresAt) {
@@ -633,7 +646,7 @@ async function refreshPortfolio() {
         }
         if (entry.terms) action("Edit", () => void openEdit(entry));
         action("Cancel", async () => {
-          await openDetails();
+          await openDetails({ cancel: true });
           $("cancel-subscription").focus();
         }, "button-danger");
       }
@@ -666,6 +679,7 @@ async function refreshInvoices() {
     for (const invoice of invoices) {
       const row = document.createElement("article");
       row.className = "authorization portfolio-row";
+      row.dataset.invoiceId = invoice.id;
       row.dataset.invoiceSearch = [invoice.description, invoice.details, invoice.id].filter(Boolean).join(" ").toLowerCase();
       const heading = document.createElement("span");
       const title = document.createElement("strong");
@@ -736,6 +750,7 @@ async function refreshInvoices() {
     }
     $("invoice-search").disabled = false;
     filterInvoices();
+    return invoices;
   } catch (error) {
     if (request !== invoiceRequest) return;
     if (privateSessionNeedsApproval(error)) {
@@ -747,6 +762,15 @@ async function refreshInvoices() {
       status.textContent = error.message;
     }
   }
+}
+
+function focusInvoice(id) {
+  $("invoice-search").value = "";
+  filterInvoices();
+  const row = $("invoice-list").querySelector('[data-invoice-id="' + CSS.escape(id) + '"]');
+  (row ?? $("invoice-refresh")).scrollIntoView({ block: "nearest" });
+  if (row) row.tabIndex = -1;
+  (row ?? $("invoice-refresh")).focus({ preventScroll: true });
 }
 
 function filterInvoices() {
@@ -769,7 +793,7 @@ async function transact(action, data) {
   }
   const utxos = await wallet.getUtxos();
   const staged = await api(action, { ...data, wallet: { changeAddress, utxos }, deployment });
-  show("Review the transaction in Lace and approve it to submit.");
+  show("Awaiting signature in Lace…");
   const witness = await wallet.signTx(staged.transaction, true);
   show("Submitting the signed transaction to Cardano Preprod…");
   const result = await api("submit", { id: staged.id, witness });
@@ -1017,7 +1041,7 @@ topUpForm.addEventListener("submit", run(async () => {
 
 invoiceForm.addEventListener("submit", run(async () => {
   const fields = new FormData(invoiceForm);
-  await api("invoice-issue", {
+  const { id } = await api("invoice-issue", {
     address: walletAddress,
     deployment,
     reference: invoiceSelection.reference,
@@ -1026,8 +1050,8 @@ invoiceForm.addEventListener("submit", run(async () => {
     amount: amount(fields.get("amount")),
   });
   dialog.close();
-  $("invoice-refresh").focus();
-  void refreshInvoices();
+  await refreshPortfolio();
+  focusInvoice(id);
 }));
 
 invoiceEditForm.addEventListener("submit", run(async () => {
@@ -1163,19 +1187,12 @@ for (const hero of document.querySelectorAll(".hero, .wallet-dashboard-heading")
 
 manage.addEventListener("submit", run(async (event) => {
   requireDeployment();
-  const action = event.submitter?.value ?? "inspect";
+  const action = event.submitter?.value;
+  if (action !== "collect" && action !== "cancel") return;
+  if (action === "collect" && (!$("direct-collection").open || $("direct-collection").hidden)) return;
+  if (action === "cancel" && $("cancel-subscription").hidden) return;
   const fields = new FormData(event.currentTarget);
   const reference = { txHash: fields.get("hash").toLowerCase(), outputIndex: Number(fields.get("index")) };
-  if (action === "inspect") {
-    const result = await api(action, { deployment, reference });
-    const { terms, balance } = result;
-    renderSubscriptionTerms(result);
-    show("Unspent subscription output confirmed on Preprod.");
-    if (Date.now() < terms.expiresAt) {
-      showBalanceAlert({ name: "This authorization", balance, minimum: terms.minimum, maximum: terms.maximum }, dialog);
-    }
-    return;
-  }
   const data = action === "collect" ? { reference, amount: amount(fields.get("amount")) } : { reference };
   if (action === "cancel") {
     const answer = await Swal.fire({
