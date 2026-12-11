@@ -21,7 +21,11 @@
             <span id="header-wallet-label">Connect Lace</span>
             <span id="header-wallet-address" class="header-wallet-address" hidden></span>
           </button>
-          <button class="button button-outline header-wallet-disconnect" id="header-disconnect-lace" type="button" hidden>Disconnect</button>
+          <button class="button button-outline header-wallet-disconnect" id="header-disconnect-lace" type="button" aria-label="Disconnect Lace" title="Disconnect Lace" hidden>
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5m-1-8h11m-4-4 4 4-4 4"/>
+            </svg>
+          </button>
         </div>
       </div>
     </header>
@@ -113,7 +117,7 @@
           <span class="footer-credit">© 2026 · Developed by <strong>Walter Liendo</strong></span>
         </div>
         <nav class="footer-links" aria-label="Project links">
-          <span class="footer-version" aria-label="Version 0.1.1">v0.1.1</span>
+          <span class="footer-version" aria-label="Version 1.0.0">v1.0.0</span>
           <a href="https://github.com/Walter185/safe-subscription/blob/main/docs/local-verification.md">Local test results</a>
           <a href="https://github.com/Walter185/safe-subscription">GitHub</a>
         </nav>

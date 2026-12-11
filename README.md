@@ -2,7 +2,7 @@
 
 *One approved provider. One charge per billing period. A price cap you control.*
 
-**v0.1.1** · Cardano DevX Hackathon
+**v1.0.0** · Cardano DevX Hackathon
 
 [Open Safe Subscription on Cardano Preprod](https://safe-subscription.vercel.app/)
 
@@ -79,7 +79,7 @@ This demo keeps its state in browser storage. It checks the recipient, approved 
 ## Using Preprod
 
 1. In the hosted app or your local instance, select **Connect Lace** with Cardano Preprod selected in Lace. Fund two distinct test wallets with tADA. To fund the new wallet, send it tADA from another Preprod wallet or paste its receiving address into the [official Cardano testnet faucet](https://docs.cardano.org/cardano-testnet/tools/faucet/) and select **Preprod**. Wait until Lace shows the balance.
-2. The connection dialog closes after Lace connects and a first-time notice identifies the shared Settings deployment. **Home** shows the Lace balance, prepaid funds held in your subscriptions, active subscriptions, and relevant invoices. Each subscription shows the approved amount range, billing interval, and last paid period. **Refresh** reloads the displayed data. Reloading the page restores the wallet if Lace still authorizes this site. Use **Disconnect** in the header to end the session.
+2. The connection dialog closes after Lace connects and a first-time notice identifies the shared Settings deployment. **Home** shows the Lace balance, prepaid funds held in your subscriptions, active subscriptions, and relevant invoices. Each subscription shows the approved amount range, billing interval, and last paid period. **Refresh** reloads the displayed data. Reloading the page restores the wallet if Lace still authorizes this site. Use the door-and-arrow **Disconnect Lace** button in the header to end the session.
 3. As the customer, select **New subscription**, enter the provider's Preprod payment address and optionally a name, set the approved range, prepaid balance and billing schedule, and select **Create with Lace**. After submission, the form closes and Home shows the Cardano explorer link. Open **Details** to inspect the terms and the unspent output reference.
 4. Switch to the approved provider's wallet in Lace, then open **Lace connected → Reconnect Lace**. The same subscription now shows **Your role: Provider**. Issue and collect an invoice from Home, or use **Collect / details** to collect directly from the subscription. A successful collection produces a new output reference.
 5. Reconnect as the customer. Use **Cancel** to recover the unused balance. After submission the dialog closes and Home shows the refund transaction link. **Edit** prefills a replacement with the existing terms and requires two signatures. Cancel the original, wait for the refund, then create the replacement.
@@ -99,6 +99,8 @@ Apply the invoice migration after the provider label migration. Sign in with Lac
 An empty wallet can receive a regular tADA transfer because the sender pays the fee. **Collect invoice** spends from the subscription contract, so the provider's wallet signs the transaction and needs spendable tADA for the fee and an ADA-only output for [collateral](https://developers.cardano.org/docs/learn/core-concepts/fees/#collateral). Cardano only consumes collateral if the transaction fails phase-2 validation.
 
 Once the provider's wallet is funded, choose **Collect invoice** and sign the Preprod transaction in Lace. When the transaction is submitted, the dialog closes and Home shows the explorer link. Refresh the invoices after confirmation to see **Paid** and the Cardano receipt. The invoice is an off-chain billing record and the Aiken validator still enforces the subscription terms.
+
+To verify payment as the customer, connect the wallet that funded the subscription and unlock names and invoices in Lace if prompted. In **Home → Invoices**, refresh the list and look for the invoice marked **Received** and **Paid**. Select **View Cardano receipt** to open the confirmed payment in the Preprod explorer.
 
 Shared invoices use the Preprod Settings deployment configured on the server. Subscriptions under a deployment imported only into the browser remain available for direct on-chain management. When collecting an invoice, the API checks that both parties match the current on-chain output.
 

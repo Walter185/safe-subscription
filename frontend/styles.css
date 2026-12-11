@@ -43,6 +43,7 @@ h1, h2, h3, .brand, .metric dd, .chain-nav strong { font-family: Chivo, system-u
 .chain-nav strong { font-size: 1.72rem; letter-spacing: -.055em; line-height: .96; font-weight: 800; }
 .header-wallet { display: flex; align-items: center; justify-self: end; gap: 8px; }
 .header-wallet [hidden] { display: none; }
+.header-wallet .header-wallet-disconnect { flex: 0 0 44px; width: 44px; min-height: 44px; padding: 0; }
 .header-wallet .wallet-trigger.button-outline { display: grid; gap: 3px; justify-items: start; text-align: left; }
 .header-wallet .wallet-trigger span { line-height: 1.2; }
 .wallet-trigger.button-outline #header-wallet-label::before {
