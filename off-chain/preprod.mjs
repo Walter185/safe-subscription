@@ -7,6 +7,13 @@ import {
 } from "./dist/index.js";
 
 const network = "preprod";
+const historicalReceipt = {
+  hash: "8481722f56afef03095e506c5ba9239d9fb7d9c77beca50a847dc775bff53950",
+  providerKey: "26b134e126be75a6862b6f798e1c4247681703c89e090f98f37679c4",
+  priorHash: "0bfa7f76fc9d2a18e0a01b7247066ef3911075f329768db352c48c027e21fe8c",
+  amount: 10_000_000,
+  confirmedAt: "2026-12-11T14:13:04.000Z",
+};
 export { providerLabelsConfigured };
 const day = 86_400_000;
 const hex = (value, length) => typeof value === "string" && value.length === length && /^[0-9a-f]+$/.test(value);
@@ -125,19 +132,23 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
     return { instance, utxo };
   }
 
-  async function subscriptionRoot(instance, reference, deployment) {
-    if (!instance.supportsTopUp) return reference;
-    const legacy = contract(deployment, true);
-    for (let step = 0; step < 256; step++) {
-      const inputs = provider instanceof KoiosPreprodProvider
-        ? await provider.subscriptionInputs(reference.txHash)
-        : (await provider.fetchTxInfo(reference.txHash)).inputs
+  async function transactionInputs(hash) {
+    return provider instanceof KoiosPreprodProvider
+        ? await provider.subscriptionInputs(hash)
+        : (await provider.fetchTxInfo(hash)).inputs
           .filter((input) => !input.collateral && !input.reference)
           .map((input) => ({
             address: input.output?.address ?? input.address,
             txHash: input.input?.txHash ?? input.tx_hash,
             outputIndex: input.input?.outputIndex ?? input.output_index,
           }));
+  }
+
+  async function subscriptionRoot(instance, reference, deployment) {
+    if (!instance.supportsTopUp) return reference;
+    const legacy = contract(deployment, true);
+    for (let step = 0; step < 256; step++) {
+      const inputs = await transactionInputs(reference.txHash);
       const parent = inputs.find((input) => input.address === instance.address);
       if (!parent) {
         const original = inputs.find((input) => input.address === legacy.address);
@@ -219,6 +230,47 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
         return { status: tx.validContract === true ? "confirmed" : tx.validContract === false ? "failed" : "pending" };
       }
       if (action === "invoice-list") return invoices.list(body, origin);
+      if (action === "invoice-link-receipt") {
+        return invoices.linkReceipt(body, origin, historicalReceipt, async () => {
+          const { hash, priorHash, amount, confirmedAt, providerKey } = historicalReceipt;
+          const deployment = invoiceDeployment();
+          const instance = contract(deployment);
+          const [tx, inputs, outputs, priorOutputs] = await Promise.all([
+            provider.fetchTxInfo(hash), transactionInputs(hash), provider.fetchUTxOs(hash), provider.fetchUTxOs(priorHash, 0),
+          ]);
+          const prior = priorOutputs.find(({ input }) => input.txHash === priorHash && input.outputIndex === 0);
+          const continuation = outputs.find(({ input }) => input.outputIndex === 1);
+          const payout = outputs.find(({ input }) => input.outputIndex === 0);
+          if (tx?.hash !== hash || tx.validContract !== true || Number(tx.blockHeight) !== 5516810
+            || !inputs.some((input) => input.txHash === priorHash && input.outputIndex === 0 && input.address === instance.address)
+            || !prior || !continuation || !payout) throw new Error("The confirmed Preprod payment could not be verified.");
+          const before = instance.read(prior);
+          const after = instance.read(continuation);
+          const { terms } = before;
+          const period = after.lastPaidPeriod;
+          const paidAt = Date.parse(confirmedAt);
+          if (subscriptionPaymentKey(terms.provider) !== providerKey || payout.output.address !== terms.provider
+            || !payout.output.amount.some(({ unit, quantity }) => unit === "lovelace" && Number(quantity) === amount)
+            || before.balance - after.balance !== amount || JSON.stringify(terms) !== JSON.stringify(after.terms)
+            || period !== Math.floor((paidAt - terms.startsAt) / terms.periodLength) || period <= before.lastPaidPeriod
+            || paidAt >= terms.expiresAt) throw new Error("The historic payment does not match its subscription.");
+          const root = await subscriptionRoot(instance, prior.input, deployment);
+          return {
+            customer_key: subscriptionPaymentKey(terms.customer),
+            provider_key: providerKey,
+            subscription_hash: root.txHash,
+            subscription_index: root.outputIndex,
+            billing_period: period,
+            period_ends_at: new Date(Math.min(terms.expiresAt, terms.startsAt + (period + 1) * terms.periodLength)).toISOString(),
+            description: "Historical subscription payment",
+            details: "Confirmed Cardano payment linked to the invoice history.",
+            amount_lovelace: amount,
+            issued_at: confirmedAt,
+            payment_hash: hash,
+            confirmed_at: confirmedAt,
+          };
+        });
+      }
       if (action === "invoice-edit") return invoices.edit(body, origin);
       if (action === "invoice-issue") {
         const deployment = invoiceDeployment();

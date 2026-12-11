@@ -663,6 +663,8 @@ async function refreshInvoices() {
   const request = ++invoiceRequest;
   const list = $("invoice-list");
   const status = $("invoice-status");
+  const receiptButton = $("invoice-link-receipt");
+  receiptButton.hidden = true;
   list.replaceChildren();
   $("invoice-search").disabled = true;
   $("invoice-search-empty").hidden = true;
@@ -750,6 +752,9 @@ async function refreshInvoices() {
     }
     $("invoice-search").disabled = false;
     filterInvoices();
+    void api("invoice-link-receipt", { address: walletAddress, preview: true }).then(({ available }) => {
+      if (request === invoiceRequest) receiptButton.hidden = !available;
+    }).catch(() => {});
     return invoices;
   } catch (error) {
     if (request !== invoiceRequest) return;
@@ -911,6 +916,22 @@ $("demo-new-subscription").addEventListener("click", startSubscription);
 $("portfolio-refresh").addEventListener("click", () => void refreshProvider());
 $("invoice-refresh").addEventListener("click", () => void refreshInvoices());
 $("invoice-search").addEventListener("input", filterInvoices);
+$("invoice-link-receipt").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  if (button.disabled || !walletAddress) return;
+  const address = walletAddress;
+  button.disabled = true;
+  try {
+    const { id } = await api("invoice-link-receipt", { address });
+    if (walletAddress !== address) return;
+    await refreshInvoices();
+    if (walletAddress === address) focusInvoice(id);
+  } catch (error) {
+    if (walletAddress === address) $("invoice-status").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 $("sync-provider-labels").addEventListener("click", async (event) => {
   const button = event.currentTarget;
   if (busy || button.disabled) return;

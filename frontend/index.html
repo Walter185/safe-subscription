@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="./subscription-cards.css?v=1.7.2">
     <script defer src="./vendor/sweetalert2.all.min.js"></script>
     <script type="module" src="./app.js"></script>
-    <script type="module" src="./preprod.js?v=1.7.2-save"></script>
+    <script type="module" src="./preprod.js?v=1.7.2-receipt"></script>
     <title>Safe Subscription</title>
   </head>
   <body>
@@ -97,6 +97,7 @@
           <p class="wallet-meta" id="invoice-status" role="status"></p>
           <input id="invoice-search" class="invoice-search" type="search" aria-label="Search invoices" aria-describedby="invoice-status" placeholder="Search title, details, or invoice number" disabled>
           <p class="wallet-meta" id="invoice-search-empty" role="status" hidden>No invoices match your search.</p>
+          <button class="button button-outline" id="invoice-link-receipt" type="button" hidden>Link previous 10 tADA payment</button>
           <div id="invoice-list" class="authorization-list"></div>
         </section>
       </section>

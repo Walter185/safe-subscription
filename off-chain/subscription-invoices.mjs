@@ -143,5 +143,48 @@ export function createSubscriptionInvoices({ request, requireWalletSession, prov
     });
   }
 
-  return { issue, list, edit, payable, recordPayment };
+  async function linkReceipt(body, origin, receipt, verifyReceipt) {
+    const owner = requireWalletSession(body, origin);
+    if (owner !== receipt.providerKey) {
+      if (body.preview === true) return { available: false };
+      throw new Error("Only the original provider can link this payment.");
+    }
+    const byHash = { payment_hash: "eq." + receipt.hash, provider_key: "eq." + owner, select: "id" };
+    const [existing] = await (await request(url(byHash))).json();
+    if (body.preview === true) return { available: !existing };
+    if (existing) return { id: existing.id };
+
+    const payment = await verifyReceipt();
+    const period = {
+      subscription_hash: "eq." + payment.subscription_hash,
+      subscription_index: "eq." + payment.subscription_index,
+      billing_period: "eq." + payment.billing_period,
+    };
+    const response = await request(url({ on_conflict: "subscription_hash,subscription_index,billing_period" }), {
+      method: "POST",
+      headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
+      body: JSON.stringify(payment),
+    });
+    const [inserted] = await response.json();
+    if (inserted) return { id: inserted.id };
+
+    const existingInvoice = await request(url({
+      ...period,
+      provider_key: "eq." + owner,
+      customer_key: "eq." + payment.customer_key,
+      amount_lovelace: "eq." + payment.amount_lovelace,
+      payment_hash: "is.null",
+      confirmed_at: "is.null",
+    }), {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ payment_hash: payment.payment_hash, confirmed_at: payment.confirmed_at }),
+    });
+    const [linked] = await existingInvoice.json();
+    const [concurrent] = linked ? [] : await (await request(url(byHash))).json();
+    if (linked || concurrent) return { id: (linked ?? concurrent).id };
+    throw new Error("An invoice for that period has a different amount or payment.");
+  }
+
+  return { issue, list, edit, payable, recordPayment, linkReceipt };
 }

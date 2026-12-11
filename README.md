@@ -134,6 +134,10 @@ The optional **Details** field is available when issuing an invoice. Invoices is
 
 The provider enters the title and details through **Issue invoice**. The customer can read them in **Home → Invoices**. In v1.7, the approved provider can select **Edit invoice** while the invoice is open, before its billing period ends and before a payment hash or confirmation is recorded. Only the title (up to 120 characters) and optional details (up to 500 characters) can be changed. The amount is read-only. Customers cannot edit invoices, and invoices with submitted or confirmed payments cannot be edited. The API checks the wallet session and provider ownership; the database trigger additionally guards invoice text updates. Apply the versioned invoice-text protection migration after the invoice details migration. Use the search field to find an invoice by its title, details, or invoice number.
 
+### Link a historical payment
+
+The provider can select **Link previous 10 tADA payment** in **Home → Invoices** to attach the verified Preprod payment in block 5516810. The server checks the confirmed transaction, subscription, participants, billing period, and amount before saving the receipt. Both parties see it as **Paid**. Linking reuses any matching invoice and requires no transaction signature when the private dashboard session is active.
+
 ### Adding prepaid balance
 
 Subscription cards show the current prepaid balance and available actions. As the customer, select **Add prepaid balance**, enter the amount to add, and sign once in Lace. Refresh after confirmation to see the updated balance. The provider, price range, billing schedule, and last paid period are preserved. The first top-up on an original subscription moves it to the rechargeable contract in the same transaction. The original prepaid balance is refunded to the wallet, which needs enough available tADA to fund the full new balance and cover the fee. New subscriptions start on the rechargeable contract.
