@@ -2,7 +2,7 @@
 
 *One approved provider. One charge per billing period. A price cap you control.*
 
-**v0.1.0** · Cardano DevX Hackathon
+**v0.1.1** · Cardano DevX Hackathon
 
 [Open Safe Subscription on Cardano Preprod](https://safe-subscription.vercel.app/)
 
