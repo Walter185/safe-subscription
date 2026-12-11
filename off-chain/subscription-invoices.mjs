@@ -57,7 +57,7 @@ export function createSubscriptionInvoices({ request, requireWalletSession, prov
     throw new Error("An invoice already exists for this subscription and billing period.");
   }
 
-  async function list(body, origin) {
+  async function list(body, origin, historicalHash) {
     const owner = requireWalletSession(body, origin);
     const response = await request(url({
       or: "(customer_key.eq." + owner + ",provider_key.eq." + owner + ")",
@@ -80,9 +80,13 @@ export function createSubscriptionInvoices({ request, requireWalletSession, prov
           row.confirmed_at = confirmedAt;
         }
       }
+      const recoveredReceipt = row.payment_hash === historicalHash
+        && row.description === "Historical subscription payment"
+        && row.details === "Confirmed Cardano payment linked to the invoice history.";
       return {
         id: row.id,
-        description: row.description,
+        description: recoveredReceipt ? "Subscription payment" : row.description,
+        ...(recoveredReceipt && { paymentDate: row.confirmed_at }),
         details: row.details ?? null,
         issuedAt: row.issued_at,
         amount: row.amount_lovelace,

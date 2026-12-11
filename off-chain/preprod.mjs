@@ -229,7 +229,7 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
         if (tx?.hash !== body.hash || !(Number(tx.blockHeight) > 0)) return { status: "pending" };
         return { status: tx.validContract === true ? "confirmed" : tx.validContract === false ? "failed" : "pending" };
       }
-      if (action === "invoice-list") return invoices.list(body, origin);
+      if (action === "invoice-list") return invoices.list(body, origin, historicalReceipt.hash);
       if (action === "invoice-link-receipt") {
         return invoices.linkReceipt(body, origin, historicalReceipt, async () => {
           const { hash, priorHash, amount, confirmedAt, providerKey } = historicalReceipt;

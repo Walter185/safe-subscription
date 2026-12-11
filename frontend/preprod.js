@@ -691,11 +691,12 @@ async function refreshInvoices() {
       period.className = "row-period";
       period.textContent = (invoice.role === "Provider" ? "Issued" : "Received") + " · Period " + invoice.period + " · " + invoice.id.slice(0, 8);
       heading.append(title, period);
-      if (invoice.issuedAt && Number.isFinite(Date.parse(invoice.issuedAt))) {
+      const displayDate = invoice.paymentDate ?? invoice.issuedAt;
+      if (displayDate && Number.isFinite(Date.parse(displayDate))) {
         const issued = document.createElement("time");
         issued.className = "row-period";
-        issued.dateTime = invoice.issuedAt;
-        issued.textContent = "Issued " + invoiceDateFormat.format(new Date(invoice.issuedAt));
+        issued.dateTime = displayDate;
+        issued.textContent = (invoice.paymentDate ? "Paid " : "Issued ") + invoiceDateFormat.format(new Date(displayDate));
         heading.append(issued);
       }
       if (invoice.details) {
