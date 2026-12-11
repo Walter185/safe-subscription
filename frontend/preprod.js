@@ -1150,16 +1150,13 @@ fund.addEventListener("submit", async (event) => {
       return;
     }
     const name = fields.get("providerName").trim();
-    if (!name || name === providerLabel({ customer: walletAddress, provider: terms.provider })) {
-      show("Enter a new provider name or change the subscription terms.");
-      return;
-    }
+    const nameChanged = name && name !== providerLabel({ customer: walletAddress, provider: terms.provider });
     createButton.disabled = true;
     try {
-      await saveProviderName(terms.provider, name);
+      if (nameChanged) await saveProviderName(terms.provider, name);
       dialog.close();
       $("portfolio-refresh").focus();
-      void refreshPortfolio();
+      if (nameChanged) void refreshPortfolio();
     } finally {
       createButton.disabled = false;
     }
