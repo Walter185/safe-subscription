@@ -2,7 +2,7 @@
 
 *One approved provider. One charge per billing period. A price cap you control.*
 
-**v1.4** · Cardano DevX Hackathon
+**v1.6** · Cardano DevX Hackathon
 
 [Open Safe Subscription on Cardano Preprod](https://safe-subscription.vercel.app/)
 
@@ -87,6 +87,13 @@ This demo keeps its state in browser storage. It checks the recipient, approved 
 5. Reconnect as the customer. Use **Cancel** to recover the unused balance. After submission the dialog closes and Home shows the refund transaction link. In **Edit**, select **Save changes** to save the provider name without a transaction. For changes to on-chain terms, sign once in Lace. Edits preserve the start date and last paid period and let you keep or increase the prepaid balance. An edit to an original subscription refunds and recreates it in that same transaction. For this first edit, the wallet needs enough available tADA to cover the full prepaid balance and fee.
 
 The browser reads the connected wallet balance through Lace. Cardano records the funds and spending rules. The server prepares and submits transactions, and Lace holds the payment keys and signs. The public Koios endpoint does not require a provider key.
+
+### Verify v1.6 in production
+
+1. Connect the customer wallet in Lace. If you have not approved private invoice access in this browser, use **Unlock names and invoices** once. Disconnect from Home and reconnect the same wallet in the same browser before the approval expires. The invoices should load without another message signature.
+2. Open **Edit** on an active customer subscription. Increase **Price cap** and **Prepaid balance**, then select **Save changes**. Approve one transaction in Lace. After Cardano confirms it, refresh Home and check the two values and the last paid period.
+
+The isolated Yaci integration test confirmed collection, top-up, and an edit that increased the cap and prepaid balance while preserving the last paid period. A second charge for that period was rejected. Preprod also evaluated an unsigned edit on an original subscription.
 
 ### Private provider name sync
 
