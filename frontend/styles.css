@@ -96,6 +96,11 @@ h1, h2, h3, .brand, .metric dd, .chain-nav strong { font-family: Chivo, system-u
 @keyframes lace-restore-spin { to { transform: rotate(1turn); } }
 .wallet-portfolio .authorization-list:not(:empty) { margin-top: 12px; }
 .invoice-portfolio { margin-top: 16px; }
+#portfolio-list.subscription-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }
+.subscription-cards .portfolio-row { align-content: start; gap: 8px; }
+.subscription-cards .portfolio-actions { gap: 6px; }
+.subscription-cards .portfolio-actions .button { padding-inline: 10px; }
+.invoice-search { max-width: 360px; margin-block: 4px 10px; }
 .authorization.portfolio-row { grid-template-columns: minmax(0, 1fr) minmax(0, max-content); }
 .portfolio-row > * { min-width: 0; }
 .portfolio-row .row-cap { white-space: normal; overflow-wrap: anywhere; }

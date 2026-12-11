@@ -68,14 +68,21 @@ const admin = process.env.YACI_ADMIN_URL?.trim();
     const next = (await provider.fetchUTxOs(collection.txHash)).find((utxo) => utxo.output.address === contract.address);
     expect(next).toBeDefined();
     expect(contract.read(next!)).toMatchObject({ balance: 39_500_000, lastPaidPeriod: 0 });
-    await expect(contract.collect(merchant.wallet, next!, 10_500_000)).rejects.toThrow("already collected");
-    const cancellation = contract.cancel(customer.wallet, next!);
+    const recharge = await contract.topUp(customer.wallet, next!, 5_000_000);
+    await recharge.sign();
+    await recharge.submit();
+    await waitForTx(provider, recharge.txHash, contract.address);
+    const recharged = (await provider.fetchUTxOs(recharge.txHash)).find((utxo) => utxo.output.address === contract.address);
+    expect(recharged).toBeDefined();
+    expect(contract.read(recharged!)).toEqual({ ...contract.read(next!), balance: 44_500_000 });
+    await expect(contract.collect(merchant.wallet, recharged!, 10_500_000)).rejects.toThrow("already collected");
+    const cancellation = contract.cancel(customer.wallet, recharged!);
     const refund = await cancellation;
     await refund.sign();
     await refund.submit();
     await waitForTx(provider, refund.txHash, customer.address);
     expect((await provider.fetchUTxOs(refund.txHash)).some((utxo) =>
-      utxo.output.address === customer.address && utxo.output.amount.some(({ quantity }) => quantity === "39500000"),
+      utxo.output.address === customer.address && utxo.output.amount.some(({ quantity }) => quantity === "44500000"),
     )).toBe(true);
   }, 600_000);
 });

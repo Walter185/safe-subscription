@@ -10,11 +10,14 @@ For example, a customer approving a 10 ADA subscription might authorize a range 
 | --- | --- | --- |
 | Fund | Customer signs the funding transaction | Locks a finite ADA balance under the approved terms |
 | Collect | Approved provider signs | Pays the recorded provider address once in the current billing period |
+| Top up | Customer signs | Increases the prepaid ADA balance at the rechargeable validator while preserving the entire datum |
 | Cancel | Customer signs | Returns the unspent balance to the recorded customer address |
 
 The provider submits each collection transaction. Prepaid funds bound the total amount that can be collected. Any change to the provider, price range, billing interval, or expiry requires a new authorization funded by the customer.
 
 An optional off-chain invoice records the provider's description and requested amount for the current billing period of an unspent subscription output. It adds no on-chain spending permission. The backend binds the collection transaction to the invoice amount and billing period and records its accepted transaction hash. Both parties can read the invoice through a wallet-verified session, and it is marked paid after the submitted transaction is found in a Preprod block.
+
+The original validator remains available for existing subscriptions. The rechargeable validator keeps the original collection and cancellation rules. A top-up consumes only the subscription script input and recreates exactly one output at the same full address, with the same terms and last paid period, and with exactly the additional positive ADA amount. Fees and collateral come from the customer's wallet. Invoices for rechargeable subscriptions are linked to their funding output through the chain of continuing outputs so a top-up cannot create a second invoice for the same period.
 
 ## Validator rules
 

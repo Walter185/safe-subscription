@@ -5,7 +5,7 @@ export function createSubscriptionInvoices({ request, requireWalletSession, prov
   const url = (params) => table + "?" + new URLSearchParams(params);
   const currentPeriod = (terms, now) => Math.floor((now - terms.startsAt) / terms.periodLength);
 
-  async function issue(body, origin, instance, findOutput) {
+  async function issue(body, origin, readOutput) {
     const owner = requireWalletSession(body, origin);
     const { reference, amount } = body;
     const description = typeof body.description === "string" ? body.description.trim() : "";
@@ -16,7 +16,7 @@ export function createSubscriptionInvoices({ request, requireWalletSession, prov
     if (details.length > 500 || (body.details != null && typeof body.details !== "string")) {
       throw new Error("Enter up to 500 characters of invoice details.");
     }
-    const { terms, lastPaidPeriod, balance } = instance.read(await findOutput(instance, reference));
+    const { terms, lastPaidPeriod, balance, root } = await readOutput(reference);
     if (owner !== subscriptionPaymentKey(terms.provider)) throw new Error("Only the approved provider can issue this invoice.");
     const now = await chainTime(provider);
     const period = currentPeriod(terms, now);
@@ -32,8 +32,8 @@ export function createSubscriptionInvoices({ request, requireWalletSession, prov
       body: JSON.stringify({
         customer_key: subscriptionPaymentKey(terms.customer),
         provider_key: owner,
-        subscription_hash: reference.txHash,
-        subscription_index: reference.outputIndex,
+        subscription_hash: root.txHash,
+        subscription_index: root.outputIndex,
         billing_period: period,
         period_ends_at: new Date(Math.min(terms.expiresAt, terms.startsAt + (period + 1) * terms.periodLength)).toISOString(),
         description,

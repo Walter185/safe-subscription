@@ -46,6 +46,23 @@ class KoiosPreprodProvider extends KoiosProvider {
     if (!Number.isSafeInteger(tip?.block_time)) throw new Error("Koios did not return a Preprod block time.");
     return { time: tip.block_time, height: tip.block_no, slot: tip.abs_slot };
   }
+
+  async subscriptionInputs(hash) {
+    const response = await fetch("https://preprod.koios.rest/api/v1/tx_info", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ _tx_hashes: [hash], _inputs: true }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error("Preprod could not load the subscription history.");
+    const [tx] = await response.json();
+    if (tx?.tx_hash !== hash || !Array.isArray(tx.inputs)) {
+      throw new Error("Preprod has not indexed the subscription history.");
+    }
+    return tx.inputs.map((input) => ({
+      address: input.payment_addr.bech32, txHash: input.tx_hash, outputIndex: input.tx_index,
+    }));
+  }
 }
 
 export function createPreprod(projectId, signingSecret = randomBytes(32), providerName = "blockfrost") {
@@ -58,14 +75,14 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
   const runLabels = createProviderLabels(signingSecret);
   const invoices = createSubscriptionInvoices({ ...runLabels, provider, chainTime });
 
-  function contract(deployment) {
-    return new SubscriptionContract({ provider, network, settings: settingsRefFor(validateDeployment(deployment), 0) });
+  function contract(deployment, legacy = false) {
+    return new SubscriptionContract({ provider, network, settings: settingsRefFor(validateDeployment(deployment), 0), legacy });
   }
 
-  function invoiceContract() {
+  function invoiceDeployment() {
     const deployment = defaultPreprodDeployment();
     if (!deployment) throw new Error("The shared Preprod deployment is unavailable for invoicing.");
-    return contract(deployment);
+    return deployment;
   }
 
   async function readWallet(data) {
@@ -97,13 +114,58 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
     return { address: snapshot.changeAddress, wallet };
   }
 
-  async function findOutput(instance, reference) {
+  async function findOutput(deployment, reference) {
     if (!hex(reference?.txHash, 64) || !validIndex(reference.outputIndex)) throw new Error("Enter a valid transaction hash and output index.");
-    const candidates = await provider.fetchAddressUTxOs(instance.address);
-    const utxo = candidates.find(({ input }) =>
+    const output = (await provider.fetchUTxOs(reference.txHash, reference.outputIndex)).find(({ input }) =>
+      input.txHash === reference.txHash && input.outputIndex === reference.outputIndex);
+    const instance = [contract(deployment), contract(deployment, true)].find((candidate) => candidate.address === output?.output.address);
+    const utxo = instance && (await provider.fetchAddressUTxOs(instance.address)).find(({ input }) =>
       input.txHash === reference.txHash && input.outputIndex === reference.outputIndex);
     if (!utxo) throw new Error("No unspent subscription output matches that reference. Wait for confirmation or check the reference.");
-    return utxo;
+    return { instance, utxo };
+  }
+
+  async function subscriptionRoot(instance, reference) {
+    if (!instance.supportsTopUp) return reference;
+    for (let step = 0; step < 256; step++) {
+      const inputs = provider instanceof KoiosPreprodProvider
+        ? await provider.subscriptionInputs(reference.txHash)
+        : (await provider.fetchTxInfo(reference.txHash)).inputs
+          .filter((input) => !input.collateral && !input.reference)
+          .map((input) => ({
+            address: input.output?.address ?? input.address,
+            txHash: input.input?.txHash ?? input.tx_hash,
+            outputIndex: input.input?.outputIndex ?? input.output_index,
+          }));
+      const parent = inputs.find((input) => input.address === instance.address);
+      if (!parent) return reference;
+      if (!hex(parent.txHash, 64) || !validIndex(parent.outputIndex)) {
+        throw new Error("Preprod returned an invalid subscription history.");
+      }
+      reference = { txHash: parent.txHash, outputIndex: parent.outputIndex };
+    }
+    throw new Error("The subscription history could not be verified.");
+  }
+
+  async function findInvoiceOutput(deployment, invoice, address) {
+    const reference = { txHash: invoice.subscription_hash, outputIndex: invoice.subscription_index };
+    try {
+      return await findOutput(deployment, reference);
+    } catch {
+      // A recharge replaces the funding output while leaving the invoice attached to the subscription.
+      const instance = contract(deployment);
+      const portfolio = await instance.portfolio(address);
+      for (const entry of portfolio) {
+        if (subscriptionPaymentKey(entry.terms.provider) !== invoice.provider_key
+          || subscriptionPaymentKey(entry.terms.customer) !== invoice.customer_key
+          || entry.lastPaidPeriod >= invoice.billing_period) continue;
+        const root = await subscriptionRoot(instance, entry.reference);
+        if (root.txHash === reference.txHash && root.outputIndex === reference.outputIndex) {
+          return findOutput(deployment, entry.reference);
+        }
+      }
+      throw new Error("No current subscription output matches this invoice.");
+    }
   }
 
   function stage(built, result) {
@@ -135,20 +197,23 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("The wallet request must be a JSON object.");
       if (typeof action === "string" && action.startsWith("labels-")) return runLabels.run(action, body, origin);
       if (action === "invoice-list") return invoices.list(body, origin);
-      if (action === "invoice-issue") return invoices.issue(body, origin, invoiceContract(), findOutput);
+      if (action === "invoice-issue") {
+        return invoices.issue(body, origin, async (reference) => {
+          const { instance, utxo } = await findOutput(invoiceDeployment(), reference);
+          return { ...instance.read(utxo), root: await subscriptionRoot(instance, reference) };
+        });
+      }
       if (action === "invoice-pay") {
         const invoice = await invoices.payable(body, origin);
-        const instance = invoiceContract();
-        const reference = { txHash: invoice.subscription_hash, outputIndex: invoice.subscription_index };
+        const { instance, utxo } = await findInvoiceOutput(invoiceDeployment(), invoice, body.address);
         const { address, wallet } = await readWallet(body.wallet);
-        const output = await findOutput(instance, reference);
-        const { terms } = instance.read(output);
+        const { terms } = instance.read(utxo);
         if (subscriptionPaymentKey(address) !== invoice.provider_key
           || subscriptionPaymentKey(terms.provider) !== invoice.provider_key
           || subscriptionPaymentKey(terms.customer) !== invoice.customer_key) {
           throw new Error("The connected provider and invoice must match the on-chain subscription.");
         }
-        const built = await instance.collect(wallet, output, invoice.amount_lovelace, invoice.billing_period);
+        const built = await instance.collect(wallet, utxo, invoice.amount_lovelace, invoice.billing_period);
         return stage(built, { invoiceId: invoice.id });
       }
 
@@ -170,18 +235,17 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
       }
 
       if (action === "inspect") {
-        const instance = contract(body.deployment);
-        const utxo = await findOutput(instance, body.reference);
+        const { instance, utxo } = await findOutput(body.deployment, body.reference);
         return { ...instance.read(utxo), scriptAddress: instance.address };
       }
 
       if (action === "portfolio") {
-        const instance = contract(body.deployment);
-        return instance.portfolio(body.address);
+        const entries = await Promise.all([contract(body.deployment), contract(body.deployment, true)]
+          .map((instance) => instance.portfolio(body.address)));
+        return entries.flat().sort((left, right) => right.terms.startsAt - left.terms.startsAt);
       }
 
-      if (!["setup", "fund", "collect", "cancel"].includes(action)) throw new Error("Unknown Preprod action.");
-      const instance = action === "setup" ? null : contract(body.deployment);
+      if (!["setup", "fund", "collect", "cancel", "top-up"].includes(action)) throw new Error("Unknown Preprod action.");
       const days = Number(body.interval);
       const periods = Number(body.periods);
       if (action === "fund") {
@@ -195,6 +259,7 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
         subscriptionPaymentKey(body.provider);
       }
       if (action === "collect" && !positiveAmount(body.amount)) throw new Error("Enter a positive charge amount.");
+      if (action === "top-up" && !positiveAmount(body.amount)) throw new Error("Enter a positive top-up amount.");
       const { address, wallet } = await readWallet(body.wallet);
       if (action === "setup") {
         const { built, deployment } = await launchSettings({ network, provider, wallet, applyDelay: 0 });
@@ -204,6 +269,7 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
       }
 
       if (action === "fund") {
+        const instance = contract(body.deployment);
         const block = await provider.get("blocks/latest");
         const startsAt = Number(block.time) * 1000;
         const terms = {
@@ -216,17 +282,17 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
         return stage(built, { outputIndex: output.outputIndex, scriptAddress: instance.address });
       }
 
-      const utxo = await findOutput(instance, body.reference);
+      const { instance, utxo } = await findOutput(body.deployment, body.reference);
       const { terms } = instance.read(utxo);
       const signer = action === "collect" ? terms.provider : terms.customer;
       if (subscriptionPaymentKey(address) !== subscriptionPaymentKey(signer)) {
         throw new Error(action === "collect" ? "Connect the approved provider in Lace." : "Connect the subscription customer in Lace.");
       }
-      const built = action === "collect"
-        ? await instance.collect(wallet, utxo, body.amount)
-        : await instance.cancel(wallet, utxo);
+      const built = action === "collect" ? await instance.collect(wallet, utxo, body.amount)
+        : action === "top-up" ? await instance.topUp(wallet, utxo, body.amount)
+          : await instance.cancel(wallet, utxo);
       const output = built.outputs.find((candidate) => candidate.label === "subscription");
-      if (action === "collect" && !output) throw new Error("The transaction has no continuing subscription output.");
+      if (action !== "cancel" && !output) throw new Error("The transaction has no continuing subscription output.");
       return stage(built, { outputIndex: output?.outputIndex ?? null, scriptAddress: instance.address });
     },
   };

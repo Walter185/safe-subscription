@@ -106,6 +106,12 @@ To verify payment as the customer, connect the wallet that funded the subscripti
 
 The optional **Details** field is available when issuing an invoice. Invoices issued before the field was added display the recorded title without an additional detail.
 
+The provider enters the title and details through **Issue invoice**. The customer can read them in **Home → Invoices**. Issued invoices are read-only. Use the search field to find an invoice by its title, details, or invoice number.
+
+### Adding prepaid balance
+
+Subscription cards show the current prepaid balance and available actions. As the customer, select **Add prepaid balance** on a rechargeable subscription, enter the amount to add, and sign once in Lace. Refresh after confirmation to see the updated balance. The provider, price range, billing schedule, and last paid period are preserved. The original contract continues to support collecting and cancellation for existing subscriptions. New subscriptions use the rechargeable contract.
+
 Shared invoices use the Preprod Settings deployment configured on the server. Subscriptions under a deployment imported only into the browser remain available for direct on-chain management. When collecting an invoice, the API checks that both parties match the current on-chain output.
 
 ## Vercel deployment
@@ -145,7 +151,8 @@ On hosted **v1.2** in Microsoft Edge, the customer approved private invoice acce
 | Settings deployment | [Confirmed in Preprod block 5513445](https://preprod.cardanoscan.io/transaction/45c5162b95e2c239d2ee1b5a1e1851fbf61bbfe9f49a56067112d46e56bdecad), output index `0` |
 | Settings script address | `addr_test1wq4weklpke0x5tq4ajgh2sxyys2wlqflscc9q7dwcqcmgtqltmf08` |
 | Settings minting policy ID | `2aecdbe1b65e6a2c15ec917540c42414ef813f86305079aec031b42c` |
-| Subscription spending script address | `addr_test1wpwrrttc007ls6l9y4xugh97jepanqzrfnhfht9h68fqvqszuvn49`, derived using the confirmed Settings policy. Funding and cancellation are confirmed. |
+| Original subscription spending script address | `addr_test1wpwrrttc007ls6l9y4xugh97jepanqzrfnhfht9h68fqvqszuvn49`, derived using the confirmed Settings policy. Funding and cancellation are confirmed. |
+| Rechargeable subscription spending script address | `addr_test1wzxs7ujp0nuaxgwdkhdsw85k8ty6ehkgnfjwj3jwnmh7euggetdwn`, derived using the same Preprod Settings policy. |
 | Frontend command and env template | `just frontend`; see the root [`.env.example`](.env.example) |
 | Confirmed subscription funding | [20 tADA in Preprod block 5513624](https://preprod.cardanoscan.io/transaction/4c6ba020abcc50204744c32624c1840e263d14e061c2ef0f83536c7c161ba5d4), output index `0`. The approved daily charge is 10–11 tADA. |
 | Confirmed cancellation and refund | [20 tADA returned to the customer in Preprod block 5513946](https://preprod.cardanoscan.io/transaction/870a1d4ecf15837e1c369aac08197c675cb4e9b7a356cb3f84f54a5facc186bc), refund output index `0`. |

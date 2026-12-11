@@ -10,6 +10,7 @@ const link = $("preprod-transaction");
 const manage = $("preprod-manage");
 const fund = $("preprod-fund");
 const invoiceForm = $("preprod-invoice");
+const topUpForm = $("preprod-top-up");
 const createButton = fund.querySelector('button[type="submit"]');
 const noticeKey = "safe-subscription-preprod-welcome";
 const amountFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 6 });
@@ -33,6 +34,7 @@ let continueToSubscription = false;
 let busy = false;
 let editReference;
 let invoiceSelection;
+let topUpReference;
 let invoiceRequest = 0;
 let noticeShown = false;
 try {
@@ -80,12 +82,13 @@ function setView(next) {
   $("preprod-title").textContent = {
     fund: editReference ? "Edit subscription" : "New subscription",
     manage: "Subscription details",
+    "top-up": "Add prepaid balance",
     invoice: "Issue an invoice",
     "invoice-payment": "Collect an invoice",
   }[view] ?? (walletOnly ? "Preprod wallet" : "Preprod authorizations");
   $("wallet-intro").hidden = !!view;
   createButton.textContent = editReference ? "Cancel current subscription" : "Create with Lace";
-  for (const action of ["fund", "manage", "invoice", "invoice-payment"]) {
+  for (const action of ["fund", "manage", "top-up", "invoice", "invoice-payment"]) {
     $("preprod-" + action + "-panel").hidden = view !== action;
   }
 }
@@ -141,6 +144,7 @@ async function connect({ closeOnSuccess = false, newSubscription = false, reques
   ++invoiceRequest;
   $("invoice-list").replaceChildren();
   $("invoice-status").textContent = "";
+  $("invoice-search").value = "";
   $("portfolio-submission").hidden = true;
   labelSession = undefined;
   syncedProviderLabels.clear();
@@ -493,6 +497,14 @@ async function refreshPortfolio() {
         });
       }
       if (customer) {
+        if (entry.supportsTopUp && Date.now() < entry.terms.expiresAt) {
+          action("Add prepaid balance", () => {
+            topUpReference = entry.reference;
+            topUpForm.reset();
+            $("top-up-balance").textContent = "Current prepaid balance: " + ada(entry.balance);
+            void openWallet("top-up");
+          });
+        }
         if (entry.terms) action("Edit", () => void openEdit(entry));
         action("Cancel", async () => {
           await openDetails();
@@ -512,6 +524,8 @@ async function refreshInvoices() {
   const list = $("invoice-list");
   const status = $("invoice-status");
   list.replaceChildren();
+  $("invoice-search").hidden = true;
+  $("invoice-search-empty").hidden = true;
   if (!walletAddress || !labelsConfigured || demoView) return;
   if (!labelSession) {
     status.textContent = checkingPrivateAccess ? "Checking invoice access…" : "Unlock names and invoices to view private invoices.";
@@ -525,6 +539,7 @@ async function refreshInvoices() {
     for (const invoice of invoices) {
       const row = document.createElement("article");
       row.className = "authorization portfolio-row";
+      row.dataset.invoiceSearch = [invoice.description, invoice.details, invoice.id].filter(Boolean).join(" ").toLowerCase();
       const heading = document.createElement("span");
       const title = document.createElement("strong");
       title.className = "provider-name";
@@ -580,6 +595,8 @@ async function refreshInvoices() {
       if (actions.childElementCount) row.append(actions);
       list.append(row);
     }
+    $("invoice-search").hidden = !invoices.length;
+    filterInvoices();
   } catch (error) {
     if (request !== invoiceRequest) return;
     if (privateSessionNeedsApproval(error)) {
@@ -591,6 +608,13 @@ async function refreshInvoices() {
       status.textContent = error.message;
     }
   }
+}
+
+function filterInvoices() {
+  const query = $("invoice-search").value.trim().toLowerCase();
+  const entries = [...$("invoice-list").children];
+  for (const row of entries) row.hidden = !row.dataset.invoiceSearch.includes(query);
+  $("invoice-search-empty").hidden = !entries.length || entries.some((row) => !row.hidden);
 }
 
 async function transact(action, data) {
@@ -711,6 +735,7 @@ $("portfolio-fund").addEventListener("click", startSubscription);
 $("demo-new-subscription").addEventListener("click", startSubscription);
 $("portfolio-refresh").addEventListener("click", () => void refreshProvider());
 $("invoice-refresh").addEventListener("click", () => void refreshInvoices());
+$("invoice-search").addEventListener("input", filterInvoices);
 $("sync-provider-labels").addEventListener("click", async (event) => {
   if (busy) return;
   busy = true;
@@ -764,6 +789,7 @@ function disconnectWallet() {
   ++invoiceRequest;
   $("invoice-list").replaceChildren();
   $("invoice-status").textContent = "";
+  $("invoice-search").value = "";
   $("provider-label-sync-status").textContent = "";
   demoView = false;
   ++portfolioRequest;
@@ -831,6 +857,13 @@ function returnToPortfolio(action, result, message) {
   dialog.close();
   $("portfolio-refresh").focus();
 }
+
+topUpForm.addEventListener("submit", run(async () => {
+  const amountToAdd = amount(new FormData(topUpForm).get("amount"));
+  const result = await transact("top-up", { reference: topUpReference, amount: amountToAdd });
+  returnToPortfolio("top-up", result, "Top-up submitted. Refresh to check the updated prepaid balance after confirmation.");
+  void refreshPortfolio();
+}));
 
 invoiceForm.addEventListener("submit", run(async () => {
   const fields = new FormData(invoiceForm);

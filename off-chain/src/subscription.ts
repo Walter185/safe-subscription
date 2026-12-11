@@ -5,6 +5,7 @@ import {
   guard,
   mConStr0,
   mConStr1,
+  mConStr2,
   mPubKeyAddress,
   output,
   referenceInput,
@@ -34,7 +35,7 @@ type SerializedAddress = Parameters<typeof serializeAddressObj>[0];
 type SubscriptionFields = {
   fields?: [{ fields?: [SerializedAddress, SerializedAddress, ...DatumField[]] }, DatumField];
 };
-type ContractInput = { provider: GiftCardProvider; network: NetworkInput; settings: SettingsRef };
+type ContractInput = { provider: GiftCardProvider; network: NetworkInput; settings: SettingsRef; legacy?: boolean };
 
 export function subscriptionPaymentKey(address: string): string {
   const { pubKeyHash } = deserializeAddress(address);
@@ -98,12 +99,15 @@ export function readSubscription(utxo: UTxO) {
 
 export class SubscriptionContract {
   readonly address: string;
+  readonly supportsTopUp: boolean;
   private readonly builder: TxBuilder;
   private readonly script: { code: string; version: "V3" };
 
   constructor(private readonly input: ContractInput) {
     if (!bundledBlueprint) throw new Error("Run just build to compile the subscription validator first.");
-    const code = findValidator(bundledBlueprint, "subscription.spend");
+    this.supportsTopUp = !input.legacy;
+    const code = findValidator(bundledBlueprint, this.supportsTopUp
+      ? "subscription.rechargeable_subscription.spend" : "subscription.subscription.spend");
     this.script = {
       code: applyParamsToScript(code, [input.settings.policyId, input.settings.tokenName]),
       version: "V3",
@@ -164,6 +168,24 @@ export class SubscriptionContract {
     ], { payer: wallet });
   }
 
+  topUp(wallet: TxWallet, utxo: UTxO, amount: number) {
+    if (!this.supportsTopUp) throw new Error("This subscription uses the original contract and cannot be topped up.");
+    const { terms, lastPaidPeriod, balance } = this.read(utxo);
+    if (!Number.isSafeInteger(amount) || amount <= 0 || !Number.isSafeInteger(balance + amount)) {
+      throw new Error("Enter a valid positive top-up amount.");
+    }
+    return this.builder.build([
+      guard.pubKey({ address: terms.customer }),
+      spend.plutus({ utxo, script: this.script, redeemer: { data: mConStr2([amount]) } }),
+      output({
+        address: this.address,
+        value: { lovelace: BigInt(balance + amount) },
+        datum: { type: "inline", data: subscriptionDatum(terms, lastPaidPeriod) },
+        label: "subscription",
+      }),
+    ], { payer: wallet });
+  }
+
   read(utxo: UTxO) {
     if (utxo.output.address !== this.address) throw new Error("The output is not at this subscription validator.");
     return readSubscription(utxo);
@@ -179,7 +201,7 @@ export class SubscriptionContract {
         const provider = subscriptionPaymentKey(state.terms.provider) === paymentKey;
         if (!customer && !provider) return [];
         const role = customer && provider ? "Customer and provider" : customer ? "Customer" : "Provider";
-        return [{ ...state, role, reference: utxo.input }];
+        return [{ ...state, role, reference: utxo.input, supportsTopUp: this.supportsTopUp }];
       } catch {
         // Anyone can send unrelated outputs to a script address.
         return [];

@@ -132,6 +132,78 @@ validator subscription(
   }
 }
 
+pub type RechargeAction {
+  Charge { amount: Int }
+  Close
+  AddBalance { amount: Int }
+}
+
+validator rechargeable_subscription(
+  settings_policy: PolicyId,
+  settings_token_name: AssetName,
+) {
+  spend(
+    datum: Option<Subscription>,
+    action: RechargeAction,
+    own_ref: OutputReference,
+    tx: Transaction,
+  ) {
+    when action is {
+      Charge { amount } ->
+        subscription.spend(
+          settings_policy,
+          settings_token_name,
+          datum,
+          Collect { amount },
+          own_ref,
+          tx,
+        )
+      Close ->
+        subscription.spend(
+          settings_policy,
+          settings_token_name,
+          datum,
+          Cancel,
+          own_ref,
+          tx,
+        )
+      AddBalance { amount } -> {
+        expect Some(state) = datum
+        expect VerificationKey(customer) = state.terms.customer.payment_credential
+        expect list.has(tx.extra_signatories, customer) && amount > 0
+        expect [own_input] = list.filter(
+          tx.inputs,
+          fn(input) {
+            when input.output.address.payment_credential is {
+              Script(_) -> True
+              VerificationKey(_) -> False
+            }
+          },
+        )
+        expect own_input.output_reference == own_ref
+        let own_address = own_input.output.address
+        let balance = lovelace_of(own_input.output.value)
+        expect own_input.output.value == from_lovelace(balance)
+        expect [next] = list.filter(
+          tx.outputs,
+          fn(output) {
+            output.address.payment_credential == own_address.payment_credential
+          },
+        )
+        expect InlineDatum(next_datum) = next.datum
+        expect next_state: Subscription = next_datum
+        next.address == own_address && next_state == state && next.value == from_lovelace(
+          balance + amount,
+        )
+      }
+    }
+  }
+
+  else(_) {
+    fail
+  }
+}
+
 const customer_key = #"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 const provider_key = #"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -203,6 +275,42 @@ fn validate(state: Subscription, action: Action, tx: Transaction) -> Bool {
     mock_output_reference(0),
     tx,
   )
+}
+
+fn validate_recharge(state: Subscription, next: Subscription, signer: ByteArray, balance: Int) -> Bool {
+  rechargeable_subscription.spend(
+    test_settings_policy,
+    test_settings_token_name,
+    Some(state),
+    AddBalance { amount: 5_000_000 },
+    mock_output_reference(0),
+    Transaction {
+      ..placeholder,
+      inputs: [initial_input(state)],
+      outputs: [state_output(next, balance)],
+      extra_signatories: [signer],
+    },
+  )
+}
+
+test customer_can_recharge_without_changing_the_paid_period() {
+  let state = Subscription { ..example(), last_paid_period: 0 }
+  validate_recharge(state, state, customer_key, 55_000_000)
+}
+
+test recharge_rejects_provider_signature() fail {
+  let state = example()
+  validate_recharge(state, state, provider_key, 55_000_000)
+}
+
+test recharge_rejects_changed_paid_period() fail {
+  let state = Subscription { ..example(), last_paid_period: 0 }
+  expect validate_recharge(state, example(), customer_key, 55_000_000)
+}
+
+test recharge_rejects_reduced_balance() fail {
+  let state = example()
+  expect validate_recharge(state, state, customer_key, 49_000_000)
 }
 
 test collects_an_in_range_price_in_a_later_period() {
