@@ -2,7 +2,7 @@
 
 *One approved provider. One charge per billing period. A price cap you control.*
 
-**v1.9 (local preview)** · Cardano DevX Hackathon
+**v2.0** · Cardano DevX Hackathon
 
 The hosted app uses Cardano Preprod and test ADA (tADA).
 
@@ -26,14 +26,23 @@ The project started with the [cardano-init](https://github.com/input-output-hk/c
 
 ![Demo invoice showing its title, details, amount and paid status](docs/screenshots/demo-invoices-v1.8.jpg)
 
-The dashboard and invoice screenshots show the public simulation with sample data.
+The screenshots are from v1.8 and show the public simulation with sample data; the v2.0 dashboard layout is newer.
 
-## What's new in v1.9 (local preview, not deployed)
+## What's new in v2.0
+
+- Past subscriptions now shares one compact pastel flip-card grid across Completed, Expired and Cancelled. Refunded cards show the recorded amount, cancellation date and Cardano refund link. Filters and three-record pagination remain shared.
+- The responsive two-row mobile navigation is retained, with a compact Testnet label on narrow screens.
+- Active subscriptions show the highlighted billing date; completed subscriptions are excluded from the active count. Past subscriptions and Invoices are collapsible.
+- Recent activity is a collapsible section below Invoices, with three transactions per page, newest first, transaction status and Cardano Preprod explorer links.
+- Refund controls are disabled while a submission is pending, and the current output is checked again before requesting a refund signature. These safeguards are not a cross-device transaction lock.
+- Balance recovery uses state-specific confirmation text; confirmed refunds preserve Completed or Expired when verified from the spent Cardano datum and confirmation timestamp. Apply `supabase/migrations/20261211204000_subscription_refund_state.sql` before deploying the backend. No smart contract changes. Older refunds retain their legacy classification until re-indexed.
+
+## What's new in v1.9
 
 - Three records per page, with independent pagination for active subscriptions, past subscriptions and invoices. The public simulation also paginates authorizations, invoices and activity. Invoice search applies before pagination.
 - Compact pastel subscription cards use a rotating palette (mint, pink, lavender, blue and other soft tones), with orange/red warnings taking priority and expired cards remaining neutral. Tap either card face to flip it; action buttons do not trigger the flip. Keyboard users can return using Escape, Enter or Space on the back surface.
 - Equal-width action buttons on the reverse face. The connected dashboard banner has increased internal horizontal padding without changing its outer width.
-- No changes to smart contracts, database migrations or transaction permissions. This is a local UI preview; perform live two-wallet acceptance checks before publishing.
+- No changes to smart contracts, database migrations or transaction permissions. Perform live two-wallet acceptance checks before publishing.
 
 ## What's new in v1.8
 
@@ -123,10 +132,10 @@ This demo keeps its state in browser storage. It checks the recipient, approved 
 ## Using Preprod
 
 1. In the hosted app or your local instance, select **Connect Lace** with Cardano Preprod selected in Lace. Fund two distinct test wallets with tADA. To fund the new wallet, send it tADA from another Preprod wallet or paste its receiving address into the [official Cardano testnet faucet](https://docs.cardano.org/cardano-testnet/tools/faucet/) and select **Preprod**. Wait until Lace shows the balance.
-2. The connection dialog closes after Lace connects and a first-time notice identifies the shared Settings deployment. **Home** shows the Lace balance, prepaid funds held in your subscriptions, active subscriptions, and relevant invoices. Each subscription shows the approved amount range, billing interval, and last paid period. The displayed balances, subscriptions, and invoices update automatically while Home is visible. Reloading the page restores the wallet if Lace still authorizes this site. Use the door-and-arrow **Disconnect Lace** button in the header to end the session.
+2. The connection dialog closes after Lace connects and a first-time notice identifies the shared Settings deployment. **Home** shows the Lace balance, prepaid funds held in your subscriptions, active subscriptions, and relevant invoices. Each subscription shows the approved amount range, billing interval, last paid period and highlighted billing date or status. The displayed balances, subscriptions, and invoices update automatically while Home is visible. Reloading the page restores the wallet if Lace still authorizes this site. Use the door-and-arrow **Disconnect Lace** button in the header to end the session.
 3. As the customer, select **New subscription**, enter the provider's Preprod payment address and optionally a name, set the approved range, prepaid balance and billing schedule, and select **Create with Lace**. After submission, the form closes and Home shows the Cardano explorer link. Open **Details** to inspect the terms and the unspent output reference.
 4. Switch to the approved provider's wallet in Lace, then open **Lace connected → Reconnect Lace**. The same subscription now shows **Your role: Provider**. Choose **Issue invoice**, then collect from **Home → Invoices**. While the payment is pending, Home shows the explorer link. Once Cardano confirms it, the invoice shows **Paid** and the subscription moves to a new output reference.
-5. Reconnect as the customer. Use **Cancel** to recover the unused balance. After submission the dialog closes and Home shows the refund transaction link. In **Edit**, select **Save changes** to save the provider name without a transaction. For changes to on-chain terms, sign once in Lace. Edits preserve the start date and last paid period and let you keep or increase the prepaid balance. An edit to an original subscription refunds and recreates it in that same transaction. For this first edit, the wallet needs enough available tADA to cover the full prepaid balance and fee.
+5. Reconnect as the customer. Use **Cancel** on an active subscription or **Recover balance** on a completed or expired subscription to recover the unused balance. After submission the dialog closes and Home shows the refund transaction link. In **Edit**, select **Save changes** to save the provider name without a transaction. For changes to on-chain terms, sign once in Lace. Edits preserve the start date and last paid period and let you keep or increase the prepaid balance. An edit to an original subscription refunds and recreates it in that same transaction. For this first edit, the wallet needs enough available tADA to cover the full prepaid balance and fee.
 
 The browser reads the connected wallet balance through Lace. Cardano records the funds and spending rules. The server prepares and submits transactions, and Lace holds the payment keys and signs. The public Koios endpoint does not require a provider key.
 
@@ -163,7 +172,15 @@ The provider can select **Link previous 10 tADA payment** in **Home → Invoices
 
 ### Past subscriptions
 
-Home groups completed (final billing period paid), expired and cancelled subscriptions under **Past subscriptions**, with status filters and a shared three-record page. Completed and expired subscriptions with unspent funds allow customer recovery, but not top-up or new collection in the dashboard. The active count excludes completed subscriptions; prepaid totals still include unspent customer funds. Confirmed refunds use the existing cancellation history classification, which does not preserve the previous completion/expiry reason. Open **Past subscriptions** to view confirmed cancellations stored in Supabase, including the refunded amount, date, and Cardano receipt. Opening the section reads Supabase and checks up to 40 recent transactions on the shared Preprod validators when a background sync is due. New cancellations can be recorded after confirmation when private dashboard access is active. Apply the subscription cancellation history migration before deploying this section.
+Home groups completed (final billing period paid), expired and cancelled subscriptions under **Past subscriptions**, with status filters and a shared three-record page. Completed and expired subscriptions with unspent funds allow customer recovery, but not top-up or new collection in the dashboard. The active count excludes completed subscriptions; prepaid totals still include unspent customer funds. Confirmed refunds preserve the verified closure state (Completed, Expired or Cancelled). Older records retain the legacy state until verified again. Open **Past subscriptions** to view confirmed cancellations stored in Supabase, including the refunded amount, date, and Cardano receipt. Opening the section reads Supabase and checks up to 40 recent transactions on the shared Preprod validators when a background sync is due. New cancellations can be recorded after confirmation when private dashboard access is active. Apply the subscription cancellation history migrations, including [`20261211204000_subscription_refund_state.sql`](supabase/migrations/20261211204000_subscription_refund_state.sql), before deploying this section.
+
+### Recent activity (v2.0)
+
+Open **Home → Recent activity** below Invoices to review submitted funding, collection, invoice payments, top-ups, edits, cancellations and balance recoveries. The section opens automatically after a transaction is submitted. Entries are grouped by connected wallet and transaction hash, sorted newest first, and paginated three at a time. Each entry shows its recorded date, amount when available, status (Pending confirmation, Confirmed or Failed), and a link to Cardanoscan on Preprod. The existing pending-transaction polling updates the status; network errors alone do not mark a transaction as failed.
+
+New submissions are recorded in browser local storage, not a shared activity table. Confirmed refunds and paid invoices are also populated from the available history and invoice records. This is not a complete cross-device audit log: other historical operations may be absent, and clearing browser storage can remove locally recorded activity. No additional SQL migration is needed specifically for Recent activity.
+
+When recovering a completed or expired subscription, check Recent activity and Past subscriptions before retrying. The dashboard blocks another submission while a tracked transaction is pending and rechecks the unspent subscription output before requesting a refund. Cardano remains the authority on whether the output can be spent.
 
 ### Adding prepaid balance
 
@@ -180,6 +197,8 @@ The notification bell in the connected-wallet header lists active balance alerts
 ## Vercel deployment
 
 Import this GitHub repository into Vercel with the repository root as the root directory. The included `vercel.json` installs the off-chain dependencies, compiles the library against the checked-in Preprod blueprint, and publishes the browser assets. After changing Aiken, run `just refresh-hosted-blueprint` and commit the refreshed blueprint with the validator changes.
+
+Before deploying v2.0, apply [`supabase/migrations/20261211204000_subscription_refund_state.sql`](supabase/migrations/20261211204000_subscription_refund_state.sql) to the dedicated Supabase project after the earlier migrations. It adds `closed_state` to the cancellation history with a legacy default of `Cancelled` and grants update access to the server-side service role. No new activity table or on-chain deployment is required for this release.
 
 Set these project variables in Vercel's **Production** environment. The hosted app still uses Cardano Preprod.
 
@@ -209,6 +228,16 @@ An existing `BLOCKFROST_PREPROD_PROJECT_ID` can be used instead of Koios by leav
 - [ ] Verify local and hosted delivery of `subscription-cards.css` and `balance-risk.js` with correct content types; include both in the Vercel build output.
 - [ ] Investigate the local `labels-list` HTTP 400 observed during wallet restoration and verify session recovery.
 - [x] Verify that a real Preprod invoice collected in Chrome appears as paid in Edge without a page reload, and record the transaction hash.
+
+### v2.0 release acceptance checklist
+
+- [ ] Confirm the refund-state migration is applied in the target Supabase project.
+- [ ] Recover a completed and an expired subscription in Preprod; verify the appropriate confirmation text, receipt, returned funds and preserved closure state after refresh.
+- [ ] Confirm the refund action cannot submit again while pending or after its output has been spent.
+- [ ] Verify Recent activity status transitions, explorer links, pagination, wallet separation and browser-reload behavior.
+- [ ] Verify uniform history cards and the two-row header on iPhone SE and desktop in the hosted v2.0 build.
+
+These are release acceptance checks, not claims of completed end-to-end testing.
 
 ### v1.8 hosted two-wallet test
 
@@ -315,6 +344,6 @@ To target a different network, edit that one line to `preview`, `preprod`, or `m
 
 Safe Subscription currently supports Preprod only. A future Mainnet release requires independent contract and backend security review, a Mainnet Settings deployment and validator configuration, network-aware wallet checks, Mainnet provider configuration, separate private database and server credentials, ADA denomination and explorer links, and end-to-end testing before accepting real funds. A network label or copy change alone does not enable Mainnet.
 
-### v1.9 UI preview — billing dates
+### v1.9 — billing dates
 
 Subscription cards highlight the next available billing date or the start of the current unpaid period, derived from the on-chain schedule. Final paid periods, expired subscriptions and known pending payments have distinct labels. Demo cards show simulated period status rather than real calendar dates. Pagination remains visible for nonempty lists, including single-page results.

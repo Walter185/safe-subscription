@@ -53,6 +53,49 @@ let noticeShown = false;
 const pendingKey = "safe-subscription-pending-v1";
 let pending = [];
 try { const saved = JSON.parse(localStorage.getItem(pendingKey)); if (Array.isArray(saved)) pending = saved; } catch {}
+const activityKey = "safe-subscription-activity-v1";
+let activity = [];
+try { const saved = JSON.parse(localStorage.getItem(activityKey)); if (Array.isArray(saved)) activity = saved; } catch {}
+let activityPage = 0;
+let activityWallet;
+function recordActivity(address, hash, patch) {
+  if (!address || !/^[a-f0-9]{64}$/.test(hash)) return;
+  const old = activity.find(item => item.address === address && item.hash === hash);
+  activity = activity.filter(item => !(item.address === address && item.hash === hash));
+  activity.push({ address, hash, date: new Date().toISOString(), ...old, ...patch });
+  try { localStorage.setItem(activityKey, JSON.stringify(activity)); } catch {}
+}
+function renderActivity() {
+  if (activityWallet !== walletAddress) { activityWallet = walletAddress; activityPage = 0; }
+  const list = $("real-activity-list");
+  list.replaceChildren();
+  const rows = activity.filter(item => item.address === walletAddress).sort((a,b) => Date.parse(b.date)-Date.parse(a.date));
+  const pages = Math.max(1, Math.ceil(rows.length / 3));
+  activityPage = Math.max(0, Math.min(activityPage, pages-1));
+  for (const item of rows.slice(activityPage*3, activityPage*3+3)) {
+    const row = document.createElement("article"); row.className = "authorization portfolio-row";
+    const heading = document.createElement("span");
+    const title = document.createElement("strong"); title.className = "provider-name";
+    title.textContent = item.label || ({fund:"New subscription", cancel:"Refund", collect:"Subscription payment", "invoice-pay":"Invoice payment", "top-up":"Prepaid balance added", edit:"Subscription updated"}[item.action] || "Cardano transaction");
+    const date = document.createElement("span"); date.className = "row-period";
+    date.textContent = invoiceDateFormat.format(new Date(item.date)) + (Number.isFinite(item.amount) ? " · " + ada(item.amount) : "");
+    heading.append(title,date);
+    const state = document.createElement("span"); state.className = "row-cap";
+    state.textContent = item.status === "confirmed" ? "Confirmed" : item.status === "failed" ? "Failed" : "Pending confirmation";
+    const receipt = document.createElement("a"); receipt.className = "transaction-link";
+    receipt.href = "https://preprod.cardanoscan.io/transaction/" + item.hash; receipt.target = "_blank"; receipt.rel = "noopener noreferrer"; receipt.textContent = "View Cardano transaction";
+    const actions = document.createElement("div"); actions.className = "portfolio-actions"; actions.append(receipt);
+    row.append(heading,state,actions); list.append(row);
+  }
+  $("real-activity-empty").hidden = rows.length > 0;
+  $("real-activity-pagination").hidden = !rows.length;
+  $("real-activity-prev").disabled = activityPage === 0;
+  $("real-activity-next").disabled = activityPage >= pages-1;
+  $("real-activity-page-status").textContent = rows.length ? `Showing ${activityPage*3+1}–${Math.min(rows.length,activityPage*3+3)} of ${rows.length} · Page ${activityPage+1}/${pages}` : "";
+}
+$("real-activity-prev").addEventListener("click", () => { activityPage--; renderActivity(); });
+$("real-activity-next").addEventListener("click", () => { activityPage++; renderActivity(); });
+$("real-activity").addEventListener("toggle", () => { if ($("real-activity").open && walletAddress) { void refreshHistory(); void refreshInvoices({ background:true }); } });
 let checkingPending = false;
 const ownPending = () => pending.filter(p => p.address === walletAddress);
 function persistPending() {
@@ -62,6 +105,7 @@ function renderPending() {
   const panel = $("portfolio-pending");
   panel.replaceChildren();
   for (const item of ownPending()) {
+    if (!activity.some(a => a.address === item.address && a.hash === item.hash)) recordActivity(item.address,item.hash,{action:item.action,status:"pending",date:item.date || new Date().toISOString()});
     const line = document.createElement("p");
     line.className = "wallet-message";
     line.textContent = item.action + " · Pending confirmation… ";
@@ -72,6 +116,11 @@ function renderPending() {
     line.append(receipt); panel.append(line);
   }
   $("portfolio-fund").disabled = ownPending().length > 0;
+  if (ownPending().length) {
+    for (const button of document.querySelectorAll("#portfolio-list .portfolio-actions button, #expired-subscription-list .portfolio-actions button, #invoice-list .portfolio-actions button")) button.disabled = true;
+    $("cancel-subscription").disabled = true;
+  }
+  renderActivity();
 }
 async function checkPending() {
   if (checkingPending || !walletAddress || !ownPending().length) return;
@@ -90,11 +139,12 @@ async function checkPending() {
           if (entries.some(e => sameReference(e.reference, item.reference))) continue;
         }
         if (walletAddress !== address) return;
+        recordActivity(address,item.hash,{action:item.action,status:result.status});
         pending = pending.filter(p => p.hash !== item.hash);
         persistPending(); changed = true;
         if (result.status === "confirmed" && item.action === "cancel" && labelSession && usesSharedDeployment()) {
           void api("history-sync", { address, hash: item.hash }).then(() => {
-            if (walletAddress === address && $("subscription-history").open) void refreshHistory();
+            if (walletAddress === address) void refreshHistory();
           }).catch(() => {});
         }
         const submission = $("portfolio-submission");
@@ -538,6 +588,7 @@ function cardTone(entry) {
 // Each section keeps its own page, even during periodic dashboard refreshes.
 const subscriptionPageIds = ["portfolio-list"];
 let pastFilter = "All";
+let manageEntry = null;
 let pastPage = 0;
 function subscriptionState(entry, now) {
   const { startsAt, expiresAt, periodLength } = entry.terms;
@@ -558,7 +609,7 @@ function renderPastPages(delta = 0) {
   rows.forEach(row => { row.hidden = !visible.has(row); });
   $("expired-subscriptions").hidden = ![...live.children].some(row => !row.hidden);
   history.hidden = ![...history.children].some(row => !row.hidden);
-  $("subscription-history-status").hidden = !["All", "Cancelled"].includes(pastFilter);
+  $("subscription-history-status").hidden = false;
   $("past-empty").hidden = matches.length !== 0;
   $("past-pagination").hidden = matches.length === 0;
   $("past-prev").disabled = pastPage === 0;
@@ -629,10 +680,9 @@ function billingBadge(info) {
   badge.append(label, value);
   return badge;
 }
-function renderSubscriptionCard(row, heading, balance, actions, entry, expired) {
-  const key = walletAddress + ":" + entry.reference.txHash + ":" + entry.reference.outputIndex;
-  const palette = cardTone(entry);
-  row.classList.add("flip-card", "tone-" + palette);
+function renderSubscriptionCard(row, heading, balance, actions, entry, expired, closed = null) {
+  const key = closed ? walletAddress + ":refund:" + closed.key : walletAddress + ":" + entry.reference.txHash + ":" + entry.reference.outputIndex;
+  row.classList.add("flip-card", closed ? "tone-" + closed.state.toLowerCase() : "tone-" + cardTone(entry));
   if (expired) row.classList.add("tone-expired");
   const inner = document.createElement("div");
   inner.className = "flip-inner";
@@ -643,10 +693,11 @@ function renderSubscriptionCard(row, heading, balance, actions, entry, expired) 
   const hint = document.createElement("span");
   hint.className = "flip-hint";
   hint.textContent = "View actions ↻";
-  const pendingPayment = entry.invoicePending || ownPending().some(item => item.action === "collect" && sameReference(item.reference, entry.reference)
-    || item.action === "invoice-pay" && (sameReference(item.reference, entry.reference) || (item.invoiceId && item.invoiceId === entry.currentInvoiceId)));
+  const pendingPayment = !closed && (entry.invoicePending || ownPending().some(item => item.action === "collect" && sameReference(item.reference, entry.reference)
+    || item.action === "invoice-pay" && (sameReference(item.reference, entry.reference) || (item.invoiceId && item.invoiceId === entry.currentInvoiceId))));
   front.append(heading, balance);
-  if (entry.terms) front.append(billingBadge(billingStatus(entry.terms, entry.lastPaidPeriod, Date.now(), pendingPayment)));
+  if (closed) front.append(billingBadge(closed.badge));
+  else if (entry.terms) front.append(billingBadge(billingStatus(entry.terms, entry.lastPaidPeriod, Date.now(), pendingPayment)));
   front.append(hint);
   const back = document.createElement("div");
   back.className = "flip-face flip-back";
@@ -782,17 +833,19 @@ async function refreshPortfolio({ background = false } = {}) {
         button.className = "button " + style;
         button.textContent = label;
         button.disabled = ownPending().length > 0;
-        button.addEventListener("click", handler);
+        button.addEventListener("click", event => { if (button.disabled || ownPending().length) return; handler(event); });
         actions.append(button);
       }
       async function openDetails({ cancel = false } = {}) {
         setReference(entry.reference);
+        manageEntry = entry;
         const direct = $("direct-collection");
         direct.hidden = cancel || !provider || past;
         direct.open = false;
         manage.elements.amount.value = provider && entry.terms ? entry.terms.minimum / 1_000_000 : "";
         if (entry.terms) renderSubscriptionTerms(entry);
         $("cancel-subscription").hidden = !cancel;
+        $("cancel-subscription").disabled = ownPending().length > 0;
         $("cancel-subscription").textContent = past ? "Recover balance" : "Cancel subscription";
         await openWallet("manage");
       }
@@ -867,7 +920,7 @@ async function refreshPortfolio({ background = false } = {}) {
 
 function syncHistoryIfDue(address) {
   if (historyBackfills.has(address)) return historyBackfills.get(address);
-  const key = "safe-subscription-history-sync:" + address;
+  const key = "safe-subscription-history-sync-v2:" + address;
   let lastSync = historySyncedAt.get(address) ?? 0;
   try { lastSync = Math.max(lastSync, Number(localStorage.getItem(key)) || 0); } catch {}
   if (Date.now() - lastSync < historyBackfillInterval) return undefined;
@@ -889,7 +942,7 @@ async function refreshHistory() {
     list.replaceChildren();
     lastHistorySnapshot = undefined;
     renderPastPages();
-    status.textContent = !labelsConfigured || !usesSharedDeployment() ? "Cancelled history is unavailable for this deployment." : "Unlock names and invoices to view cancelled subscription history.";
+    status.textContent = !labelsConfigured || !usesSharedDeployment() ? "Past history is unavailable for this deployment." : "Unlock names and invoices to view past subscription history.";
     return;
   }
   if (!list.childElementCount) status.textContent = "Loading past subscriptions…";
@@ -898,43 +951,53 @@ async function refreshHistory() {
     if (request !== historyRequest || address !== walletAddress) return;
     const syncing = syncHistoryIfDue(address);
     if (syncing) {
-      if (!rows.length) status.textContent = "Checking recent cancellations on Cardano…";
+      if (!rows.length) status.textContent = "Checking recent refunds on Cardano…";
       const synced = await syncing.then(() => true, () => false);
       if (synced) rows = await api("history-list", { address });
       else if (!rows.length) throw new Error("The history is temporarily unavailable. It will retry automatically.");
     }
     if (request !== historyRequest || address !== walletAddress) return;
-    status.textContent = rows.length ? "" : "No recent cancellations found.";
+    status.textContent = rows.length ? "" : "No recorded refunds found.";
+    for (const entry of rows) recordActivity(address,entry.hash,{action:"cancel",status:"confirmed",date:entry.cancelledAt,amount:entry.refunded,label: ["Completed","Expired"].includes(entry.closedState) ? "Balance recovered" : "Subscription refund"});
+    renderActivity();
     const snapshot = JSON.stringify({ address, rows });
     if (snapshot === lastHistorySnapshot) return;
     list.replaceChildren();
     lastHistorySnapshot = snapshot;
-    for (const entry of rows) {
+    for (const [index, entry] of rows.entries()) {
       const row = document.createElement("article");
       row.className = "authorization portfolio-row";
-      row.dataset.pastState = "Cancelled";
+      const state = ["Completed", "Expired"].includes(entry.closedState) ? entry.closedState : "Cancelled";
+      const recovered = state !== "Cancelled";
+      row.dataset.pastState = state;
       const heading = document.createElement("div");
       const title = document.createElement("strong");
       title.className = "provider-name";
       title.textContent = entry.customer && providerLabel({ customer: address, provider: entry.provider })
-        || "Cancelled subscription";
+        || state + " subscription";
       const date = document.createElement("span");
       date.className = "row-period";
-      date.textContent = "Cancelled · " + invoiceDateFormat.format(new Date(entry.cancelledAt));
+      date.textContent = (entry.customer ? "Customer" : "Provider") + " · " + state;
       heading.append(title, date);
       const refunded = document.createElement("span");
       refunded.className = "row-cap";
       refunded.textContent = ada(entry.refunded);
       const label = document.createElement("small");
-      label.textContent = entry.customer ? "Refund received" : "Refunded to customer";
+      label.textContent = recovered ? (entry.customer ? "Balance recovered" : "Balance returned to customer") : (entry.customer ? "Refund received" : "Refunded to customer");
       refunded.append(label);
       const proof = document.createElement("a");
-      proof.className = "portfolio-actions transaction-link";
+      proof.className = "button button-outline";
       proof.href = "https://preprod.cardanoscan.io/transaction/" + entry.hash;
       proof.target = "_blank";
       proof.rel = "noopener noreferrer";
       proof.textContent = "View Cardano refund";
-      row.append(heading, refunded, proof);
+      const actions = document.createElement("div");
+      actions.className = "portfolio-actions refund-actions";
+      actions.append(proof);
+      renderSubscriptionCard(row, heading, refunded, actions, null, false, {
+        key: entry.hash + ":" + index, state,
+        badge: { label: recovered ? "Recovered on" : "Cancelled on", value: invoiceDateFormat.format(new Date(entry.cancelledAt)), tone: "closed" }
+      });
       list.append(row);
     }
     renderPastPages();
@@ -992,6 +1055,8 @@ async function refreshInvoices({ background = false } = {}) {
     const invoices = await api("invoice-list", { address: walletAddress });
     if (request !== invoiceRequest) return;
     status.textContent = invoices.length ? "" : "This wallet has no invoices yet.";
+    for (const invoice of invoices) if (invoice.status === "Paid" && invoice.paymentHash) recordActivity(walletAddress,invoice.paymentHash,{action:"invoice-pay",status:"confirmed",date:invoice.paymentDate || invoice.issuedAt,amount:invoice.amount,label:invoice.role === "Provider" ? "Invoice collected" : "Invoice paid"});
+    renderActivity();
     const snapshot = JSON.stringify({ address: walletAddress, invoices, pending: ownPending() });
     if (background && snapshot === lastInvoiceSnapshot) return invoices;
     list.replaceChildren();
@@ -1151,7 +1216,12 @@ async function transact(action, data) {
   link.href = "https://preprod.cardanoscan.io/transaction/" + result.txHash;
   link.hidden = false;
   if (/^[a-f0-9]{64}$/.test(result.txHash)) {
-    pending.push({ address: sender, hash: result.txHash, action, reference: data.reference, invoiceId: data.invoiceId });
+    const date = new Date().toISOString();
+    pending.push({ address: sender, hash: result.txHash, action, reference: data.reference, invoiceId: data.invoiceId, date });
+    const recovery = action === "cancel" && manageEntry && ["Completed","Expired"].includes(subscriptionState(manageEntry,Date.now()));
+    recordActivity(sender,result.txHash,{action,status:"pending",date,...(action === "cancel" && manageEntry ? {amount:manageEntry.balance,label:recovery ? "Balance recovery" : "Subscription cancellation"} : {})});
+    activityPage = 0;
+    $("real-activity").open = true;
     persistPending(); renderPending();
   }
   return result;
@@ -1341,6 +1411,7 @@ function disconnectWallet() {
   $("subscription-history-status").textContent = "";
   clearBalanceNotifications();
   manage.reset();
+  manageEntry = null;
   link.hidden = true;
   link.removeAttribute("href");
   rememberWallet(false);
@@ -1560,16 +1631,28 @@ manage.addEventListener("submit", run(async (event) => {
   const action = event.submitter?.value;
   if (action !== "collect" && action !== "cancel") return;
   if (action === "collect" && (!$("direct-collection").open || $("direct-collection").hidden)) return;
-  if (action === "cancel" && $("cancel-subscription").hidden) return;
+  if (action === "cancel" && ($("cancel-subscription").hidden || $("cancel-subscription").disabled || ownPending().length)) return;
   const fields = new FormData(event.currentTarget);
   const reference = { txHash: fields.get("hash").toLowerCase(), outputIndex: Number(fields.get("index")) };
   const data = action === "collect" ? { reference, amount: amount(fields.get("amount")) } : { reference };
+  let recovering = false;
   if (action === "cancel") {
+    if (!manageEntry || !sameReference(manageEntry.reference, reference)) throw new Error("Reopen the subscription details before requesting a refund.");
+    const liveEntries = await api("portfolio", { deployment, address: walletAddress });
+    if (!liveEntries.some(e => sameReference(e.reference,reference))) {
+      $("cancel-subscription").disabled = true;
+      void refreshPortfolio();
+      throw new Error("This subscription output is no longer available. Check Recent activity and Past subscriptions before retrying.");
+    }
+    const state = subscriptionState(manageEntry, Date.now());
+    recovering = state === "Completed" || state === "Expired";
     const answer = await Swal.fire({
       target: dialog,
       icon: "warning",
-      title: "Cancel this subscription?",
-      text: "Lace will ask you to sign a transaction that returns the remaining balance to the customer.",
+      title: state === "Completed" ? "Recover remaining balance?" : state === "Expired" ? "Recover expired subscription balance?" : "Cancel this subscription?",
+      text: recovering
+        ? `Your subscription is ${state.toLowerCase()}. Recover your remaining prepaid balance of ${ada(manageEntry.balance)}. Lace will ask you to sign the refund transaction.`
+        : "Lace will ask you to sign a transaction that returns the remaining balance to the customer.",
       confirmButtonText: "Continue to Lace",
       showCancelButton: true,
     });
@@ -1577,7 +1660,7 @@ manage.addEventListener("submit", run(async (event) => {
   }
   const result = await transact(action, data);
   if (action === "cancel") {
-    returnToPortfolio("cancel", result, "Cancellation submitted. Follow the Cardano transaction to check the refund.");
+    returnToPortfolio("cancel", result, recovering ? "Balance recovery submitted. Follow the Cardano transaction to check the refund." : "Cancellation submitted. Follow the Cardano transaction to check the refund.");
   } else {
     returnToPortfolio(action, result, "Charge submitted.");
   }

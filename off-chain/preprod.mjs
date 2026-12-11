@@ -99,6 +99,7 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
       return (await response.json()).map((row) => ({
         hash: row.tx_hash, provider: row.provider_address, refunded: row.refund_lovelace,
         customer: row.customer_key === owner, cancelledAt: row.cancelled_at,
+        closedState: row.closed_state ?? "Cancelled",
       }));
     }
 
@@ -135,7 +136,10 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
         throw new Error("Preprod has not indexed a cancellation input yet. Try again later.");
       }
       try {
-        const { terms, balance } = instance.read(spent);
+        const { terms, balance, lastPaidPeriod } = instance.read(spent);
+        const totalPeriods = Math.ceil((terms.expiresAt - terms.startsAt) / terms.periodLength);
+        const closedState = lastPaidPeriod >= totalPeriods - 1 ? "Completed"
+          : tx.tx_timestamp * 1000 >= terms.expiresAt ? "Expired" : "Cancelled";
         const customerKey = subscriptionPaymentKey(terms.customer);
         const providerKey = subscriptionPaymentKey(terms.provider);
         if ((owner !== customerKey && owner !== providerKey) || !tx.outputs?.some((output) =>
@@ -143,7 +147,7 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
         rows.push({
           tx_hash: tx.tx_hash, customer_key: customerKey, provider_key: providerKey,
           provider_address: terms.provider, refund_lovelace: balance,
-          cancelled_at: new Date(tx.tx_timestamp * 1000).toISOString(),
+          cancelled_at: new Date(tx.tx_timestamp * 1000).toISOString(), closed_state: closedState,
         });
       } catch {
         // Outputs at the script address can contain unrelated data.
@@ -151,7 +155,7 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
     }
     if (body.hash && !rows.length) throw new Error("This confirmed cancellation is not yet available in the history index.");
     if (rows.length) await runLabels.request(table + "?on_conflict=tx_hash", {
-      method: "POST", headers: { Prefer: "resolution=ignore-duplicates" }, body: JSON.stringify(rows),
+      method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(rows),
     });
     return { saved: rows.length };
   }

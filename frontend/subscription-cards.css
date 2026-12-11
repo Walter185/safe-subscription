@@ -226,3 +226,18 @@ body:has(#guest-home:not([hidden])) #header-home { display: none; }
   .topbar .header-wallet .button:not([hidden]) { padding-inline:4px; }
   .topbar .network-tag { padding-inline:4px; }
 }
+
+/* v2.0 — one compact grid for completed, expired and refunded subscriptions. */
+.past-card-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr)); gap:14px; margin-top:12px; }
+.past-card-grid #expired-subscriptions:not([hidden]),
+.past-card-grid #expired-subscription-list,
+.past-card-grid #subscription-history-list:not([hidden]) { display:contents; }
+.past-card-grid .flip-card { align-self:stretch; }
+.past-card-grid .flip-inner { height:100%; }
+.past-card-grid .flip-front { grid-template-rows:auto auto 1fr; }
+.past-card-grid .flip-front .flip-hint { align-self:end; }
+.past-card-grid .flip-card .refund-actions { grid-template-columns:minmax(0,1fr); }
+.past-card-grid .refund-actions .button { width:100%; min-height:46px; text-decoration:none; text-align:center; }
+.flip-card.tone-cancelled { --card-a:#edf0f4; --card-b:#c9d0db; --card-edge:#8994a4; }
+.flip-card.tone-expired { --card-a:#ede4f9; --card-b:#cec0e7; --card-edge:#a092bd; }
+@media(max-width:375px) { .past-card-grid .flip-front { grid-template-rows:auto; } }

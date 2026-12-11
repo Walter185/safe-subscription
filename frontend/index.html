@@ -4,11 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Manage recurring payments with provider-specific authorizations and spending caps.">
-    <link rel="stylesheet" href="./styles.css?v=1.9">
-    <link rel="stylesheet" href="./subscription-cards.css?v=1.9-r3">
+    <link rel="stylesheet" href="./styles.css?v=2.0">
+    <link rel="stylesheet" href="./subscription-cards.css?v=2.0">
     <script defer src="./vendor/sweetalert2.all.min.js"></script>
-    <script type="module" src="./app.js?v=1.9-r3"></script>
-    <script type="module" src="./preprod.js?v=1.9-r3"></script>
+    <script type="module" src="./app.js?v=2.0"></script>
+    <script type="module" src="./preprod.js?v=2.0-activity"></script>
     <title>Safe Subscription</title>
   </head>
   <body>
@@ -103,11 +103,13 @@
             <button type="button" data-past-filter="Expired" aria-pressed="false">Expired</button>
             <button type="button" data-past-filter="Cancelled" aria-pressed="false">Cancelled</button>
           </div>
-          <div id="expired-subscriptions">
-            <div id="expired-subscription-list" class="authorization-list subscription-cards"></div>
-          </div>
           <p class="wallet-meta" id="subscription-history-status" role="status"></p>
-          <div id="subscription-history-list" class="authorization-list"></div>
+          <div class="past-card-grid subscription-cards">
+            <div id="expired-subscriptions">
+              <div id="expired-subscription-list" class="authorization-list subscription-cards"></div>
+            </div>
+            <div id="subscription-history-list" class="authorization-list subscription-cards"></div>
+          </div>
           <p class="wallet-meta" id="past-empty" hidden>No subscriptions match this filter.</p>
           <nav id="past-pagination" class="invoice-pagination" aria-label="Past subscriptions pages" hidden>
             <button id="past-prev" class="button button-outline" type="button">Previous</button>
@@ -128,6 +130,17 @@
             <button id="invoice-prev" class="button button-outline" type="button">Previous</button>
             <span id="invoice-page-status" aria-live="polite"></span>
             <button id="invoice-next" class="button button-outline" type="button">Next</button>
+          </nav>
+        </details>
+        <details class="wallet-portfolio" id="real-activity">
+          <summary>Recent activity</summary>
+          <p class="wallet-meta">Cardano Preprod transactions submitted in this browser, plus verified invoice payments and refunds when private history is available.</p>
+          <p class="wallet-meta" id="real-activity-empty">No recorded activity yet.</p>
+          <div id="real-activity-list" class="authorization-list" aria-live="polite"></div>
+          <nav id="real-activity-pagination" class="invoice-pagination" aria-label="Recent activity pages" hidden>
+            <button id="real-activity-prev" class="button button-outline" type="button">Previous</button>
+            <span id="real-activity-page-status" aria-live="polite"></span>
+            <button id="real-activity-next" class="button button-outline" type="button">Next</button>
           </nav>
         </details>
       </section>
@@ -194,7 +207,7 @@
           <span class="footer-credit">© 2026 · Developed by <strong>Walter Liendo</strong></span>
         </div>
         <nav class="footer-links" aria-label="Project links">
-          <span class="footer-version" aria-label="Version 1.9">v1.9</span>
+          <span class="footer-version" aria-label="Version 2.0">v2.0</span>
           <a href="https://github.com/Walter185/safe-subscription/blob/main/docs/local-verification.md">Local test results</a>
           <a href="https://github.com/Walter185/safe-subscription">GitHub</a>
         </nav>
