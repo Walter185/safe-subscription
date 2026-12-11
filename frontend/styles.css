@@ -68,7 +68,32 @@ h1, h2, h3, .brand, .metric dd, .chain-nav strong { font-family: Chivo, system-u
 .wallet-dashboard-heading h1 { font-size: clamp(2rem, 5vw, 3.3rem); letter-spacing: -.055em; margin: 9px 0 3px; }
 .wallet-dashboard-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .wallet-portfolio { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 20px; }
-.lace-restore-status { color: var(--muted); text-align: center; }
+.lace-restore-status {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  max-width: calc(100% - 32px);
+  width: max-content;
+  padding: 24px clamp(18px, 5vw, 32px);
+  color: var(--ink);
+  font-weight: 600;
+  text-align: center;
+}
+.lace-restore-spinner {
+  width: 26px;
+  aspect-ratio: 1;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-right-color: var(--accent);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lace-restore-spinner { animation: lace-restore-spin .9s linear infinite; }
+}
+@keyframes lace-restore-spin { to { transform: rotate(1turn); } }
 .wallet-portfolio .authorization-list:not(:empty) { margin-top: 12px; }
 .invoice-portfolio { margin-top: 16px; }
 .authorization.portfolio-row { grid-template-columns: minmax(0, 1fr) minmax(0, max-content); }

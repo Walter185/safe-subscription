@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Manage recurring payments with provider-specific authorizations and spending caps.">
-    <link rel="stylesheet" href="./styles.css?v=1.4">
+    <link rel="stylesheet" href="./styles.css?v=1.4-loader">
     <script defer src="./vendor/sweetalert2.all.min.js"></script>
     <script type="module" src="./app.js"></script>
     <script type="module" src="./preprod.js?v=1.4"></script>
@@ -30,7 +30,10 @@
       </div>
     </header>
     <main class="workspace">
-      <p class="wallet-portfolio lace-restore-status" id="lace-restore-status" role="status" hidden>Restaurando conexión con Lace…</p>
+      <p class="wallet-portfolio lace-restore-status" id="lace-restore-status" role="status" hidden>
+        <span class="lace-restore-spinner" aria-hidden="true"></span>
+        Restaurando conexión con Lace…
+      </p>
       <section class="hero" id="guest-home" aria-labelledby="guest-title" hidden>
         <div class="hero-art" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="orbit orbit-three"></span><span class="orbit-dot dot-one"></span><span class="brand-icon hero-mark"><i></i></span></div>
         <div class="hero-body">
