@@ -18,6 +18,16 @@ Safe Subscription lets a customer pre-fund recurring ADA payments for one approv
 
 The project started with the [cardano-init](https://github.com/input-output-hk/cardano-init) gift-card scaffold. Safe Subscription adds an Aiken recurring-payment validator, a Lace dashboard, and private invoices. It reuses IOG's [contracts-library](https://github.com/input-output-hk/contracts-library) Settings contract to gate collections. See the [subscription specification](spec/safe-subscription.md) for the on-chain rules.
 
+## Screenshots
+
+![Safe Subscription v1.8 public home with the Lace connection and demo controls](docs/screenshots/home-v1.8.jpg)
+
+![Safe Subscription demo dashboard showing spending caps and prepaid balances](docs/screenshots/demo-v1.8.jpg)
+
+![Demo invoice showing its title, details, amount and paid status](docs/screenshots/demo-invoices-v1.8.jpg)
+
+The dashboard and invoice screenshots show the public simulation with sample data.
+
 ## What's new in v1.8
 
 Home separates active, expired, and cancelled subscriptions. A customer with an expired subscription can select **Recover balance** to recover the remaining prepaid funds. Confirmed cancellations appear with the refund, cancellation date, and Cardano transaction.
@@ -191,7 +201,11 @@ An existing `BLOCKFROST_PREPROD_PROJECT_ID` can be used instead of Koios by leav
 - [ ] Verify Home and connected dashboard at 320 px, 375 px (iPhone SE), tablet and desktop widths without horizontal overflow.
 - [ ] Verify local and hosted delivery of `subscription-cards.css` and `balance-risk.js` with correct content types; include both in the Vercel build output.
 - [ ] Investigate the local `labels-list` HTTP 400 observed during wallet restoration and verify session recovery.
-- [ ] Complete the two-wallet check on the hosted Preprod environment and record any new transaction hashes.
+- [x] Verify that a real Preprod invoice collected in Chrome appears as paid in Edge without a page reload, and record the transaction hash.
+
+### v1.8 hosted two-wallet test
+
+On December 11, 2026, the provider used Lace in Chrome to issue and collect **Prueba v1.8** for **10 tADA** on Vercel. The customer used a separate Lace wallet in Microsoft Edge. The invoice appeared as **Received · Open**, changed to **Pending confirmation** after the collection was submitted, and showed **Paid** and **View Cardano receipt** automatically. The observed transition from pending to paid took about **10 seconds**, with no F5 or manual refresh. [Confirmed Cardano Preprod payment](https://preprod.cardanoscan.io/transaction/3ec1decc33d0ba6114e47ea4bdd01169c137f212690a814a05a5dcffe3e8aa95).
 
 ### Verification status
 
@@ -215,6 +229,7 @@ On hosted **v1.2** in Microsoft Edge, the customer approved private invoice acce
 | Confirmed cancellation and refund | [20 tADA returned to the customer in Preprod block 5513946](https://preprod.cardanoscan.io/transaction/870a1d4ecf15837e1c369aac08197c675cb4e9b7a356cb3f84f54a5facc186bc), refund output index `0`. |
 | Additional Preprod collection | [10 tADA confirmed in block 5516810](https://preprod.cardanoscan.io/transaction/8481722f56afef03095e506c5ba9239d9fb7d9c77beca50a847dc775bff53950). The script balance went from 100 to 90 tADA. The payment hash was absent from the invoice records when checked. |
 | Confirmed subscription refund | [100 tADA returned to the customer in Preprod](https://preprod.cardanoscan.io/transaction/6dd020baffcb8650bff0abb85d8d3cd2a7e35bcd7aa47087269c581380d6fcd8). The authorization disappeared from the active view, the refund appeared under **Cancelled subscriptions**, and both paid invoices remained in **Invoices**. |
+| v1.8 two-wallet invoice collection | [10 tADA confirmed on Preprod](https://preprod.cardanoscan.io/transaction/3ec1decc33d0ba6114e47ea4bdd01169c137f212690a814a05a5dcffe3e8aa95). The customer saw the paid invoice update automatically in Edge. |
 | Confirmed invoice collection | [10 tADA paid to the provider in Preprod block 5514754](https://preprod.cardanoscan.io/transaction/9f0c2fe436248cf2aa83b74e59baea372f4ac51f191a07ec1a92b93497732aed), payment output index `0`. The charge spent the [50 tADA subscription funding output](https://preprod.cardanoscan.io/transaction/25f0683d91a94008aee871fa441d51532f17e48fa355014413afd6ecd2241f72) and left 40 tADA in continuation output index `1`. |
 
 The shared deployment below loads by default. Use it in **Advanced → Import** when no deployment is selected or as the JSON value of `SAFE_SUBSCRIPTION_SETTINGS_DEPLOYMENT` to pin it explicitly:
