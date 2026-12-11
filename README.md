@@ -22,7 +22,7 @@ The project started with the [cardano-init](https://github.com/input-output-hk/c
 
 Home separates active, expired, and cancelled subscriptions. A customer with an expired subscription can select **Recover balance** to recover the remaining prepaid funds. Confirmed cancellations appear with the refund, cancellation date, and Cardano transaction.
 
-Balances, subscriptions, and invoices refresh automatically while Home is visible. Submitted transactions continue to be checked every five seconds. The cancellation history reads Supabase and syncs recent Cardano activity in the background when it is opened, at most once per day per wallet in the same browser after a successful sync.
+While Home is visible, invoices refresh every 10 seconds and balances and subscriptions refresh every 30 seconds. Submitted transactions continue to be checked every five seconds. The cancellation history reads Supabase and syncs recent Cardano activity in the background when it is opened, at most once per day per wallet in the same browser after a successful sync.
 
 ## What's new in v1.7.2
 

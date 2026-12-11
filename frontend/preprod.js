@@ -43,6 +43,9 @@ let lastPortfolioSnapshot;
 let lastInvoiceSnapshot;
 let lastHistorySnapshot;
 let updatingDashboard = false;
+let nextPortfolioRefresh = 0;
+const portfolioRefreshInterval = 30_000;
+const invoiceRefreshInterval = 10_000;
 const historyBackfills = new Map();
 const historySyncedAt = new Map();
 const historyBackfillInterval = 86_400_000;
@@ -776,10 +779,16 @@ async function refreshHistory() {
 $("subscription-history").addEventListener("toggle", (event) => {
   if (event.currentTarget.open) void refreshHistory();
 });
-async function refreshVisibleDashboard() {
+async function refreshVisibleDashboard({ forcePortfolio = false } = {}) {
   if (document.hidden || !walletAddress || demoView || dialog.open || busy || updatingDashboard) return;
   updatingDashboard = true;
   try {
+    const now = Date.now();
+    if (!forcePortfolio && now < nextPortfolioRefresh && providerReady) {
+      if (labelSession) await refreshInvoices({ background: true });
+      return;
+    }
+    nextPortfolioRefresh = now + portfolioRefreshInterval;
     if (!providerReady) await refreshProvider();
     else await refreshPortfolio({ background: true });
     if ($("subscription-history").open) await refreshHistory();
@@ -788,8 +797,8 @@ async function refreshVisibleDashboard() {
   }
 }
 
-setInterval(() => void refreshVisibleDashboard(), 30_000);
-document.addEventListener("visibilitychange", () => void refreshVisibleDashboard());
+setInterval(() => void refreshVisibleDashboard(), invoiceRefreshInterval);
+document.addEventListener("visibilitychange", () => void refreshVisibleDashboard({ forcePortfolio: true }));
 
 async function refreshInvoices({ background = false } = {}) {
   const request = ++invoiceRequest;
