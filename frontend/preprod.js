@@ -215,12 +215,22 @@ async function showPreprodWelcome(newSubscription = false) {
 
 async function restoreWallet() {
   try {
-    if (localStorage.getItem(walletStorageKey) === "lace" && await globalThis.cardano?.lace?.isEnabled?.()) {
+    if (localStorage.getItem(walletStorageKey) !== "lace") return;
+    const reload = performance.getEntriesByType("navigation")[0]?.type === "reload";
+    for (const delay of [0, 150, 350, 700, 1300]) {
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      if (wallet || busy || dialog.open || demoView || localStorage.getItem(walletStorageKey) !== "lace") return;
+      const lace = globalThis.cardano?.lace;
+      if (!lace?.enable) continue;
+      const enabled = await Promise.resolve().then(() => lace.isEnabled?.()).catch(() => false);
+      if (!enabled && !(reload && delay === 1300)) continue;
+      if (wallet || busy || dialog.open || demoView || localStorage.getItem(walletStorageKey) !== "lace") return;
       await connect();
       await showPreprodWelcome();
+      return;
     }
   } catch {
-    // Restoring a session must not request wallet access from the user.
+    // Leave the manual connection available if Lace cannot restore access.
   }
 }
 
