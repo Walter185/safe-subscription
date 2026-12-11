@@ -212,6 +212,12 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
       }
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("The wallet request must be a JSON object.");
       if (typeof action === "string" && action.startsWith("labels-")) return runLabels.run(action, body, origin);
+      if (action === "tx-status") {
+        if (!hex(body.hash, 64)) throw new Error("Invalid transaction hash.");
+        const tx = await provider.fetchTxInfo(body.hash).catch(() => null);
+        if (tx?.hash !== body.hash || !(Number(tx.blockHeight) > 0)) return { status: "pending" };
+        return { status: tx.validContract === true ? "confirmed" : tx.validContract === false ? "failed" : "pending" };
+      }
       if (action === "invoice-list") return invoices.list(body, origin);
       if (action === "invoice-edit") return invoices.edit(body, origin);
       if (action === "invoice-issue") {

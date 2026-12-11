@@ -40,6 +40,64 @@ let invoiceSelection;
 let topUpReference;
 let invoiceRequest = 0;
 let noticeShown = false;
+const pendingKey = "safe-subscription-pending-v1";
+let pending = [];
+try { const saved = JSON.parse(localStorage.getItem(pendingKey)); if (Array.isArray(saved)) pending = saved; } catch {}
+let checkingPending = false;
+const ownPending = () => pending.filter(p => p.address === walletAddress);
+function persistPending() {
+  try { localStorage.setItem(pendingKey, JSON.stringify(pending)); } catch {}
+}
+function renderPending() {
+  const panel = $("portfolio-pending");
+  panel.replaceChildren();
+  for (const item of ownPending()) {
+    const line = document.createElement("p");
+    line.className = "wallet-message";
+    line.textContent = item.action + " · Pending confirmation… ";
+    const receipt = document.createElement("a");
+    receipt.href = "https://preprod.cardanoscan.io/transaction/" + item.hash;
+    receipt.target = "_blank"; receipt.rel = "noopener noreferrer";
+    receipt.textContent = "View transaction";
+    line.append(receipt); panel.append(line);
+  }
+  $("portfolio-fund").disabled = ownPending().length > 0;
+}
+async function checkPending() {
+  if (checkingPending || !walletAddress || !ownPending().length) return;
+  checkingPending = true;
+  const address = walletAddress;
+  let changed = false;
+  try {
+    for (const item of ownPending()) {
+      try {
+        const result = await api("tx-status", { hash: item.hash });
+        if (walletAddress !== address) return;
+        if (result.status !== "confirmed" && result.status !== "failed") continue;
+        // Wait for the subscription index to reflect confirmed spends/outputs.
+        if (result.status === "confirmed" && item.reference && deployment) {
+          const entries = await api("portfolio", { deployment, address });
+          if (entries.some(e => sameReference(e.reference, item.reference))) continue;
+        }
+        if (walletAddress !== address) return;
+        pending = pending.filter(p => p.hash !== item.hash);
+        persistPending(); changed = true;
+        const submission = $("portfolio-submission");
+        submission.hidden = false;
+        $("portfolio-submission-link").href = "https://preprod.cardanoscan.io/transaction/" + item.hash;
+        $("portfolio-submission-status").textContent = result.status === "confirmed"
+          ? "Transaction confirmed on Cardano Preprod." : "Cardano reports a failed transaction. Check the explorer before retrying.";
+      } catch { /* Network errors are not transaction failures. Retry. */ }
+    }
+  } finally {
+    checkingPending = false;
+    if (walletAddress === address) { renderPending(); if (changed) void refreshPortfolio(); }
+  }
+}
+function sameReference(a, b) {
+  return !!a && !!b && a.txHash === b.txHash && a.outputIndex === b.outputIndex;
+}
+setInterval(() => void checkPending(), 5000);
 try {
   deployment = JSON.parse(localStorage.getItem(storageKey));
 } catch {
@@ -335,6 +393,7 @@ function renderDashboardMode() {
   $("return-to-wallet").hidden = !walletAddress || !demoView;
   $("portfolio-address").textContent = walletAddress ? $("lace-address").textContent : "";
   $("portfolio-address").title = walletAddress ?? "";
+  renderPending();
   $("sync-provider-labels").hidden = !walletAddress || !labelsConfigured || checkingPrivateAccess || !!labelSession;
   $("invoice-portfolio").hidden = !labelsConfigured;
   $("provider-name-note").textContent = labelSession
@@ -513,6 +572,7 @@ async function refreshPortfolio() {
         button.type = "button";
         button.className = "button " + style;
         button.textContent = label;
+        button.disabled = ownPending().length > 0;
         button.addEventListener("click", handler);
         actions.append(button);
       }
@@ -527,7 +587,17 @@ async function refreshPortfolio() {
       }
       action(provider ? "Collect / details" : "Details", openDetails);
       if (provider && labelsConfigured && usesSharedDeployment() && entry.terms && Date.now() < entry.terms.expiresAt) {
-        action("Issue invoice", () => {
+        const now = Date.now();
+        const period = Math.floor((now - entry.terms.startsAt) / entry.terms.periodLength);
+        if (now < entry.terms.startsAt || period <= entry.lastPaidPeriod) {
+          const next = Math.max(entry.terms.startsAt, entry.terms.startsAt + (entry.lastPaidPeriod + 1) * entry.terms.periodLength);
+          const info = document.createElement("span");
+          info.className = "row-period";
+          info.textContent = next < entry.terms.expiresAt ? "Next invoice: " + new Date(next).toLocaleString() : "No billing periods remaining";
+          heading.append(info);
+          action("Issue invoice", () => {});
+          actions.lastElementChild.disabled = true;
+        } else action("Issue invoice", () => {
           if (!labelSession) {
             $("provider-label-sync-status").textContent = "Sign in with Lace to issue and view invoices.";
             $("sync-provider-labels").focus();
@@ -548,7 +618,7 @@ async function refreshPortfolio() {
             topUpForm.reset();
             $("top-up-balance").textContent = "Current prepaid balance: " + ada(entry.balance);
             $("top-up-upgrade").hidden = entry.supportsTopUp;
-            void openWallet("top-up");
+            if (!ownPending().length) void openWallet("top-up");
           };
           action("Add prepaid balance", recharge, "button-primary");
           const risk = balanceRisk(entry);
@@ -622,7 +692,7 @@ async function refreshInvoices() {
       amount.className = "row-cap";
       amount.textContent = ada(invoice.amount);
       const state = document.createElement("small");
-      state.textContent = invoice.status;
+      state.textContent = invoice.status === "Submitted" || ownPending().some(p => p.invoiceId === invoice.id) ? "Pending confirmation" : invoice.status;
       amount.append(state);
       row.append(heading, amount);
       const actions = document.createElement("div");
@@ -636,7 +706,7 @@ async function refreshInvoices() {
         receipt.textContent = invoice.status === "Paid" ? "View Cardano receipt" : "View Cardano transaction";
         actions.append(receipt);
       }
-      if (invoice.role === "Provider" && invoice.status === "Open") {
+      if (invoice.role === "Provider" && invoice.status === "Open" && !ownPending().length) {
         const edit = document.createElement("button");
         edit.type = "button";
         edit.className = "button button-outline";
@@ -688,6 +758,8 @@ function filterInvoices() {
 
 async function transact(action, data) {
   if (!wallet) throw new Error("Connect Lace first.");
+  if (ownPending().length) throw new Error("Wait for your pending transaction to confirm before submitting another.");
+  const sender = walletAddress;
   if (await wallet.getNetworkId() !== 0) throw new Error("Switch Lace to Cardano Preprod.");
   link.hidden = true;
   show("Building the Preprod transaction…");
@@ -703,6 +775,10 @@ async function transact(action, data) {
   const result = await api("submit", { id: staged.id, witness });
   link.href = "https://preprod.cardanoscan.io/transaction/" + result.txHash;
   link.hidden = false;
+  if (/^[a-f0-9]{64}$/.test(result.txHash)) {
+    pending.push({ address: sender, hash: result.txHash, action, reference: data.reference, invoiceId: data.invoiceId });
+    persistPending(); renderPending();
+  }
   return result;
 }
 
@@ -925,7 +1001,7 @@ function returnToPortfolio(action, result, message) {
   const submission = $("portfolio-submission");
   submission.dataset.action = action;
   submission.dataset.txHash = result.txHash;
-  $("portfolio-submission-status").textContent = message;
+  $("portfolio-submission-status").textContent = "Pending confirmation · " + message;
   $("portfolio-submission-link").href = link.href;
   submission.hidden = false;
   dialog.close();
@@ -968,8 +1044,11 @@ invoiceEditForm.addEventListener("submit", run(async () => {
 }));
 
 $("invoice-collect").addEventListener("click", run(async () => {
-  const result = await transact("invoice-pay", { address: walletAddress, invoiceId: invoiceSelection.id });
-  $("invoice-collect").disabled = true;
+  const button = $("invoice-collect");
+  button.disabled = true;
+  let result;
+  try { result = await transact("invoice-pay", { address: walletAddress, invoiceId: invoiceSelection.id }); }
+  catch (error) { button.disabled = false; throw error; }
   returnToPortfolio("invoice-pay", result, result.receiptPending
     ? "Payment submitted. Save the Cardano transaction link because the invoice could not be updated."
     : "Payment submitted. Refresh invoices after the transaction confirms.");
@@ -1113,8 +1192,7 @@ manage.addEventListener("submit", run(async (event) => {
   if (action === "cancel") {
     returnToPortfolio("cancel", result, "Cancellation submitted. Follow the Cardano transaction to check the refund.");
   } else {
-    setReference(result);
-    show("Charge submitted. Use the new output reference after confirmation.");
+    returnToPortfolio(action, result, "Charge submitted.");
   }
   void refreshPortfolio();
 }));

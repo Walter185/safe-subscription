@@ -4,11 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Manage recurring payments with provider-specific authorizations and spending caps.">
-    <link rel="stylesheet" href="./styles.css?v=1.7">
-    <link rel="stylesheet" href="./subscription-cards.css?v=1.7">
+    <link rel="stylesheet" href="./styles.css?v=1.7.1">
+    <link rel="stylesheet" href="./subscription-cards.css?v=1.7.1">
     <script defer src="./vendor/sweetalert2.all.min.js"></script>
     <script type="module" src="./app.js"></script>
-    <script type="module" src="./preprod.js?v=1.7"></script>
+    <script type="module" src="./preprod.js?v=1.7.1"></script>
     <title>Safe Subscription</title>
   </head>
   <body>
@@ -83,6 +83,7 @@
         <section class="wallet-portfolio" aria-labelledby="portfolio-title">
           <div class="section-header"><h2 id="portfolio-title">On-chain subscriptions</h2><button class="button button-outline" id="portfolio-refresh" type="button">Refresh</button></div>
           <p class="wallet-meta" id="portfolio-status" role="status"></p>
+          <div id="portfolio-pending" role="status" aria-live="polite"></div>
           <div id="portfolio-submission" hidden>
             <p class="wallet-message" id="portfolio-submission-status" role="status"></p>
             <a class="transaction-link" id="portfolio-submission-link" target="_blank" rel="noopener noreferrer">View transaction in Preprod explorer</a>
@@ -147,7 +148,7 @@
           <span class="footer-credit">© 2026 · Developed by <strong>Walter Liendo</strong></span>
         </div>
         <nav class="footer-links" aria-label="Project links">
-          <span class="footer-version" aria-label="Version 1.7">v1.7</span>
+          <span class="footer-version" aria-label="Version 1.7.1">v1.7.1</span>
           <a href="https://github.com/Walter185/safe-subscription/blob/main/docs/local-verification.md">Local test results</a>
           <a href="https://github.com/Walter185/safe-subscription">GitHub</a>
         </nav>
