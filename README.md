@@ -170,7 +170,7 @@ An existing `BLOCKFROST_PREPROD_PROJECT_ID` can be used instead of Koios by leav
 
 ### Hosted two-wallet acceptance checklist
 
-- [ ] Verify invoice-edit migration is recorded in the repository and applied to the intended database.
+- [x] Record the invoice-text migration and verify the equivalent trigger and column grants in production Supabase.
 - [ ] With separate customer and provider wallets, issue an invoice, edit its title and details, and verify the customer sees the changes without edit access.
 - [ ] Confirm the API and database reject editing expired, submitted and paid invoices and invoices owned by another provider.
 - [ ] Verify normal, warning and critical balance states, notification count, recharge shortcut and alert clearing after confirmation.
