@@ -17,7 +17,7 @@
         <nav class="chain-nav" aria-label="Blockchain"><a href="https://cardano.org/" target="_blank" rel="noopener noreferrer"><span>Built on</span><strong>Cardano</strong></a></nav>
         <div class="header-wallet">
           <button class="button button-outline" id="header-home" type="button" data-home>Home</button>
-          <button class="button button-primary wallet-trigger" id="open-preprod" type="button">
+          <button class="button button-primary wallet-trigger" id="open-preprod" type="button" hidden>
             <span id="header-wallet-label">Connect Lace</span>
             <span id="header-wallet-address" class="header-wallet-address" hidden></span>
           </button>
@@ -30,7 +30,8 @@
       </div>
     </header>
     <main class="workspace">
-      <section class="hero" id="guest-home" aria-labelledby="guest-title">
+      <p class="wallet-portfolio lace-restore-status" id="lace-restore-status" role="status" hidden>Restaurando conexión con Lace…</p>
+      <section class="hero" id="guest-home" aria-labelledby="guest-title" hidden>
         <div class="hero-art" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="orbit orbit-three"></span><span class="orbit-dot dot-one"></span><span class="brand-icon hero-mark"><i></i></span></div>
         <div class="hero-body">
           <h1 id="guest-title" tabindex="-1">Subscriptions you control</h1>
@@ -121,7 +122,7 @@
           <span class="footer-credit">© 2026 · Developed by <strong>Walter Liendo</strong></span>
         </div>
         <nav class="footer-links" aria-label="Project links">
-          <span class="footer-version" aria-label="Version 1.2">v1.2</span>
+          <span class="footer-version" aria-label="Version 1.4">v1.4</span>
           <a href="https://github.com/Walter185/safe-subscription/blob/main/docs/local-verification.md">Local test results</a>
           <a href="https://github.com/Walter185/safe-subscription">GitHub</a>
         </nav>

@@ -24,6 +24,7 @@ let providerReady = false;
 let labelsConfigured = false;
 let labelSession;
 let checkingPrivateAccess = false;
+let restoringWallet = false;
 let view;
 let demoView = false;
 let portfolioRequest = 0;
@@ -104,7 +105,6 @@ function renderWallet() {
   headerAddress.textContent = walletAddress ? address.textContent : "";
   headerAddress.hidden = !wallet;
   trigger.title = walletAddress ?? "";
-  $("header-disconnect-lace").hidden = !wallet;
   trigger.classList.toggle("button-outline", !!wallet);
   trigger.classList.toggle("button-primary", !wallet);
   renderDeployment();
@@ -216,6 +216,8 @@ async function showPreprodWelcome(newSubscription = false) {
 async function restoreWallet() {
   try {
     if (localStorage.getItem(walletStorageKey) !== "lace") return;
+    restoringWallet = true;
+    renderDashboardMode();
     const reload = performance.getEntriesByType("navigation")[0]?.type === "reload";
     for (const delay of [0, 150, 350, 700, 1300]) {
       if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
@@ -231,6 +233,9 @@ async function restoreWallet() {
     }
   } catch {
     // Leave the manual connection available if Lace cannot restore access.
+  } finally {
+    restoringWallet = false;
+    renderDashboardMode();
   }
 }
 
@@ -314,8 +319,11 @@ function cacheProviderLabels(records, address) {
 }
 
 function renderDashboardMode() {
-  $("guest-home").hidden = !!walletAddress || demoView;
-  $("wallet-dashboard").hidden = !walletAddress || demoView;
+  $("lace-restore-status").hidden = !restoringWallet;
+  $("open-preprod").hidden = restoringWallet;
+  $("header-disconnect-lace").hidden = restoringWallet || !wallet;
+  $("guest-home").hidden = restoringWallet || !!walletAddress || demoView;
+  $("wallet-dashboard").hidden = restoringWallet || !walletAddress || demoView;
   $("demo-dashboard").hidden = !demoView;
   $("return-to-wallet").hidden = !walletAddress || !demoView;
   $("portfolio-address").textContent = walletAddress ? $("lace-address").textContent : "";
