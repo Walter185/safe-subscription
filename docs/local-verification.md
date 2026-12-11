@@ -29,6 +29,8 @@ The off-chain integration phase was scoped to [the subscription test](../off-cha
 
 ## Reproduce
 
+At commit `d7f221a`, the targeted Safe Subscription integration test on Yaci funded 50 tADA, collected 10.50 tADA and recharged 5 tADA with one customer signature. The continuing output held 44.50 tADA and preserved the original terms and last paid period. A second charge for that period was rejected. Cancellation then refunded 44.50 tADA. Aiken passed 22 checks, including four checks for the rechargeable validator.
+
 The full suite was rerun at commit `6178782` on Linux with Yaci DevKit 0.12.0 and Cardano Node 10.6.2. Both commands below passed. The run included 18 Aiken checks, the devnet smoke test, and 11 TypeScript tests with the GiftCard and Safe Subscription integration scenarios enabled. Run the integration scenarios sequentially because they share the devnet faucet.
 
 From the repository root on Linux with Node.js, Aiken, Just, and Yaci DevKit available, run:
