@@ -141,7 +141,7 @@ async function api(action, body) {
   return result;
 }
 
-async function connect({ closeOnSuccess = false, newSubscription = false, requestPrivateAccess = false } = {}) {
+async function connect({ closeOnSuccess = false, newSubscription = false } = {}) {
   $("portfolio-wallet-balance").textContent = "—";
   updatePortfolioMetrics();
   ++invoiceRequest;
@@ -170,11 +170,7 @@ async function connect({ closeOnSuccess = false, newSubscription = false, reques
   renderWallet();
   try {
     await refreshProvider();
-    const needsApproval = await restoreProviderLabels(candidate, address);
-    if (requestPrivateAccess && needsApproval && wallet === candidate) {
-      show("Approve the Lace message to access your private invoices.");
-      await unlockPrivateDashboard();
-    }
+    await restoreProviderLabels(candidate, address);
   } finally {
     checkingPrivateAccess = false;
     renderDashboardMode();
@@ -397,8 +393,9 @@ async function restoreProviderLabels(activeWallet, address) {
     void refreshPortfolio();
   } catch (error) {
     if (wallet !== activeWallet) return;
-    if (privateSessionNeedsApproval(error)) return true;
-    $("provider-label-sync-status").textContent = "Private data is temporarily unavailable. Refresh to try again.";
+    if (!privateSessionNeedsApproval(error)) {
+      $("provider-label-sync-status").textContent = "Private data is temporarily unavailable. Refresh to try again.";
+    }
   }
 }
 
@@ -784,7 +781,6 @@ $("close-preprod").addEventListener("click", () => dialog.close());
 $("connect-lace").addEventListener("click", run(() => connect({
   closeOnSuccess: walletOnly,
   newSubscription: continueToSubscription,
-  requestPrivateAccess: true,
 })));
 function disconnectWallet() {
   if (busy) return;
