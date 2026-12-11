@@ -9,8 +9,12 @@ export function createSubscriptionInvoices({ request, requireWalletSession, prov
     const owner = requireWalletSession(body, origin);
     const { reference, amount } = body;
     const description = typeof body.description === "string" ? body.description.trim() : "";
+    const details = typeof body.details === "string" ? body.details.trim() : "";
     if (!description || description.length > 120 || !Number.isSafeInteger(amount) || amount < 1) {
       throw new Error("Enter a description and a positive invoice amount.");
+    }
+    if (details.length > 500 || (body.details != null && typeof body.details !== "string")) {
+      throw new Error("Enter up to 500 characters of invoice details.");
     }
     const { terms, lastPaidPeriod, balance } = instance.read(await findOutput(instance, reference));
     if (owner !== subscriptionPaymentKey(terms.provider)) throw new Error("Only the approved provider can issue this invoice.");
@@ -33,6 +37,7 @@ export function createSubscriptionInvoices({ request, requireWalletSession, prov
         billing_period: period,
         period_ends_at: new Date(Math.min(terms.expiresAt, terms.startsAt + (period + 1) * terms.periodLength)).toISOString(),
         description,
+        ...(details && { details }),
         amount_lovelace: amount,
       }),
     });
@@ -67,6 +72,8 @@ export function createSubscriptionInvoices({ request, requireWalletSession, prov
       return {
         id: row.id,
         description: row.description,
+        details: row.details ?? null,
+        issuedAt: row.issued_at,
         amount: row.amount_lovelace,
         period: row.billing_period + 1,
         role: row.provider_key === owner ? "Provider" : "Customer",

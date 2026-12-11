@@ -2,7 +2,7 @@
 
 *One approved provider. One charge per billing period. A price cap you control.*
 
-**v1.0.0** · Cardano DevX Hackathon
+**v1.1.0** · Cardano DevX Hackathon
 
 [Open Safe Subscription on Cardano Preprod](https://safe-subscription.vercel.app/)
 
@@ -72,6 +72,8 @@ From the repository root, run `npm ci --prefix frontend` once and then `just fro
 
 Use **New demo subscription** to add a simulated authorization. **New subscription** opens the Preprod workflow and prompts for Lace if needed.
 
+**Demo invoices** shows the customer view with a title, details, issue date and payment status. Each approved **Test charge** adds a paid invoice. Demo payments are stored in the browser and carry a simulation label.
+
 To see both balance alerts, select **Try low-balance demo** and **Advance demo period**. The 10 tADA reserve triggers a warning because it covers only one charge at the 6 tADA cap. Test a charge of 6 tADA to lower the reserve to 4 tADA. The next balance check reports that the remaining amount is below the 5 tADA minimum. Advancing the period does not charge the authorization.
 
 This demo keeps its state in browser storage. It checks the recipient, approved range, balance, and billing period locally. It neither connects to a wallet nor submits transactions to Cardano.
@@ -90,11 +92,11 @@ The browser reads the connected wallet balance through Lace. Cardano records the
 
 Apply the migrations in [`supabase/migrations`](supabase/migrations) in order on a dedicated Supabase project with the Data API enabled. Set `SUPABASE_URL` and a server-only `SUPABASE_SECRET_KEY` in the local or Vercel server environment. Supabase stores private provider labels, one-use wallet challenges, and invoice records. Row-level security and explicit grants keep the tables unavailable to public browser roles. Without database configuration, provider names stay in the current browser and shared invoices are unavailable.
 
-When connecting Lace, approve the message to unlock private names and invoices. A valid private session is reused automatically. If you skip the signature or the session expires, **Unlock names and invoices** on Home lets you sign when needed. The server verifies the Cardano payment key and consumes the short-lived challenge once. An HTTP-only cookie restores the private session after reload and expires after one hour or on disconnect. Only the customer and provider can see their shared invoices. Provider labels are private to their owner. The wallet message does not authorize a transaction.
+When connecting Lace, approve the message to unlock private names and invoices. A valid private session for the same wallet is reused automatically. If you skip the signature or the session expires, **Unlock names and invoices** on Home lets you sign when needed. The server verifies the Cardano payment key and consumes the short-lived challenge once. An HTTP-only cookie restores the private session after reload for up to 24 hours. Disconnecting clears the cookie. Only the customer and provider can see their shared invoices. Provider labels are private to their owner. The wallet message does not authorize a transaction.
 
 ### Invoices on Preprod
 
-Apply the invoice migration after the provider label migration. Sign in with Lace from Home to activate the private dashboard session. As the approved provider, choose **Issue invoice** on an active subscription, enter a description and an amount within the approved range, and submit the invoice for the current period. The customer sees it as **Received** and the provider sees it as **Issued**.
+Apply the invoice and invoice details migrations after the provider label migration. Sign in with Lace from Home to activate the private dashboard session. As the approved provider, choose **Issue invoice** on an active subscription, enter a title, optional details and an amount within the approved range, and submit the invoice for the current period. Both parties see the issue date recorded by the server. The customer sees the invoice as **Received** and the provider sees it as **Issued**.
 
 An empty wallet can receive a regular tADA transfer because the sender pays the fee. **Collect invoice** spends from the subscription contract, so the provider's wallet signs the transaction and needs spendable tADA for the fee and an ADA-only output for [collateral](https://developers.cardano.org/docs/learn/core-concepts/fees/#collateral). Cardano only consumes collateral if the transaction fails phase-2 validation.
 

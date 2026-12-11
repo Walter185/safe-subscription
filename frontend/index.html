@@ -103,6 +103,10 @@
         </section>
         <aside class="detail" id="detail" aria-label="Selected authorization"></aside>
       </div>
+      <section class="wallet-portfolio invoice-portfolio" aria-labelledby="demo-invoice-title">
+        <div class="section-header"><h2 id="demo-invoice-title">Demo invoices</h2></div>
+        <div id="demo-invoice-list" class="authorization-list"></div>
+      </section>
       <section class="activity" aria-labelledby="activity-title">
         <div class="section-header"><div><h2 id="activity-title">Recent activity</h2><p>Simulated charges, refunds, and new authorizations.</p></div></div>
         <div id="activity-list"></div>
@@ -117,7 +121,7 @@
           <span class="footer-credit">© 2026 · Developed by <strong>Walter Liendo</strong></span>
         </div>
         <nav class="footer-links" aria-label="Project links">
-          <span class="footer-version" aria-label="Version 1.0.0">v1.0.0</span>
+          <span class="footer-version" aria-label="Version 1.1.0">v1.1.0</span>
           <a href="https://github.com/Walter185/safe-subscription/blob/main/docs/local-verification.md">Local test results</a>
           <a href="https://github.com/Walter185/safe-subscription">GitHub</a>
         </nav>
@@ -182,7 +186,8 @@
       </section>
       <section class="wallet-panel" id="preprod-invoice-panel" aria-label="Invoice details" hidden>
         <form id="preprod-invoice">
-          <label>Description<input name="description" placeholder="e.g. Studio Cloud daily plan" maxlength="120" required></label>
+          <label>Invoice title<input name="description" placeholder="e.g. Studio Cloud daily plan" maxlength="120" required></label>
+          <label>Details (optional)<textarea name="details" rows="3" maxlength="500" placeholder="e.g. Daily hosting and backups"></textarea></label>
           <label>Invoice amount (tADA)<input name="amount" type="number" min="0.000001" step="0.000001" required></label>
           <button class="button button-primary" type="submit">Issue invoice</button>
         </form>

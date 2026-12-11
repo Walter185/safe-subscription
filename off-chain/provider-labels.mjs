@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { checkSignature, cst } from "@meshsdk/core";
 import { subscriptionPaymentKey } from "./dist/index.js";
+import { providerLabelSessionSeconds } from "./provider-label-cookie.mjs";
 
 export const providerLabelsConfigured = () =>
   /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(process.env.SUPABASE_URL ?? "")
@@ -92,7 +93,10 @@ export function createProviderLabels(secret) {
       void request("wallet_label_challenges?" + new URLSearchParams({
         expires_at: "lt." + new Date().toISOString(),
       }), { method: "DELETE" }).catch(() => {});
-      return { session: issue({ purpose: "dashboard-session", owner: claims.owner, origin, expires: Date.now() + 3_600_000 }) };
+      return { session: issue({
+        purpose: "dashboard-session", owner: claims.owner, origin,
+        expires: Date.now() + providerLabelSessionSeconds * 1000,
+      }) };
     }
     const owner = requireWalletSession(body, origin);
     if (action === "labels-list") {

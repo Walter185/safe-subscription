@@ -13,6 +13,8 @@ const invoiceForm = $("preprod-invoice");
 const createButton = fund.querySelector('button[type="submit"]');
 const noticeKey = "safe-subscription-preprod-welcome";
 const amountFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 6 });
+const invoiceDateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
+const syncedProviderLabels = new Map();
 
 let wallet;
 let walletAddress;
@@ -140,6 +142,7 @@ async function connect({ closeOnSuccess = false, newSubscription = false, reques
   $("invoice-status").textContent = "";
   $("portfolio-submission").hidden = true;
   labelSession = undefined;
+  syncedProviderLabels.clear();
   $("provider-label-sync-status").textContent = "";
   wallet = undefined;
   walletAddress = undefined;
@@ -271,10 +274,23 @@ function providerLabelKey(customer, provider) {
 
 function providerLabel(terms) {
   if (terms.customer !== walletAddress) return "";
+  const synced = syncedProviderLabels.get(terms.provider) ?? "";
   try {
-    return localStorage.getItem(providerLabelKey(terms.customer, terms.provider)) ?? "";
+    return localStorage.getItem(providerLabelKey(terms.customer, terms.provider)) ?? synced;
   } catch {
-    return "";
+    return synced;
+  }
+}
+
+function cacheProviderLabels(records, address) {
+  syncedProviderLabels.clear();
+  for (const { provider_address, label } of records) {
+    syncedProviderLabels.set(provider_address, label);
+    try {
+      localStorage.setItem(providerLabelKey(address, provider_address), label);
+    } catch {
+      // The session and its labels also work without browser storage.
+    }
   }
 }
 
@@ -305,18 +321,20 @@ async function syncProviderLabels() {
   const records = await api("labels-list", { address });
   if (wallet !== signingWallet) return;
   labelSession = true;
-  const prefix = providerLabelKey(address, "");
-  const remote = new Set(records.map(({ provider_address }) => provider_address));
-  for (const { provider_address, label } of records) {
-    localStorage.setItem(prefix + provider_address, label);
-  }
-  for (const key of Object.keys(localStorage)) {
-    if (!key.startsWith(prefix) || remote.has(key.slice(prefix.length))) continue;
-    await api("labels-save", { address, provider: key.slice(prefix.length), label: localStorage.getItem(key) });
-  }
+  cacheProviderLabels(records, address);
   renderDashboardMode();
-  await refreshPortfolio();
   $("provider-label-sync-status").textContent = "Provider names synced.";
+  void refreshPortfolio();
+  const prefix = providerLabelKey(address, "");
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (wallet !== signingWallet) break;
+      if (!key.startsWith(prefix) || syncedProviderLabels.has(key.slice(prefix.length))) continue;
+      await api("labels-save", { address, provider: key.slice(prefix.length), label: localStorage.getItem(key) });
+    }
+  } catch {
+    // A local label can still be used if it could not be copied to the server.
+  }
 }
 
 async function unlockPrivateDashboard() {
@@ -333,9 +351,7 @@ async function restoreProviderLabels(activeWallet, address) {
   try {
     const records = await api("labels-list", { address });
     if (wallet !== activeWallet) return;
-    for (const { provider_address, label } of records) {
-      localStorage.setItem(providerLabelKey(address, provider_address), label);
-    }
+    cacheProviderLabels(records, address);
     labelSession = true;
     renderDashboardMode();
     $("provider-label-sync-status").textContent = "Provider names synced.";
@@ -483,6 +499,19 @@ async function refreshInvoices() {
       period.className = "row-period";
       period.textContent = (invoice.role === "Provider" ? "Issued" : "Received") + " · Period " + invoice.period + " · " + invoice.id.slice(0, 8);
       heading.append(title, period);
+      if (invoice.issuedAt && Number.isFinite(Date.parse(invoice.issuedAt))) {
+        const issued = document.createElement("time");
+        issued.className = "row-period";
+        issued.dateTime = invoice.issuedAt;
+        issued.textContent = "Issued " + invoiceDateFormat.format(new Date(invoice.issuedAt));
+        heading.append(issued);
+      }
+      if (invoice.details) {
+        const details = document.createElement("span");
+        details.className = "row-period invoice-details";
+        details.textContent = invoice.details;
+        heading.append(details);
+      }
       const amount = document.createElement("span");
       amount.className = "row-cap";
       amount.textContent = ada(invoice.amount);
@@ -698,6 +727,7 @@ async function disconnectWallet() {
   walletAddress = undefined;
   $("portfolio-submission").hidden = true;
   labelSession = undefined;
+  syncedProviderLabels.clear();
   ++invoiceRequest;
   $("invoice-list").replaceChildren();
   $("invoice-status").textContent = "";
@@ -783,6 +813,7 @@ invoiceForm.addEventListener("submit", run(async () => {
     deployment,
     reference: invoiceSelection.reference,
     description: fields.get("description"),
+    details: fields.get("details"),
     amount: amount(fields.get("amount")),
   });
   dialog.close();

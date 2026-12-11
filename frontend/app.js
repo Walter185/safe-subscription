@@ -5,6 +5,7 @@ const $ = (id) => document.getElementById(id);
 const storageKey = "safe-subscription-demo-v1";
 const amountFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 6 });
 const dateFormat = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
+const invoiceDateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 const unit = 1_000_000;
 function toLovelace(value) {
   if (!/^\d{1,9}(\.\d{1,6})?$/.test(value)) return null;
@@ -15,6 +16,10 @@ function toLovelace(value) {
 const format = (amount) => amountFormat.format(amount / unit);
 const ada = (amount) => format(amount) + " tADA";
 const statusOf = (entry) => entry.cancelled ? "Cancelled" : entry.period >= entry.periods ? "Expired" : "Active";
+
+function sampleInvoices(date = Date.now()) {
+  return [{ title: "Signal Studio monthly plan", details: "Design workspace access for the first billing period.", amount: 15 * unit, period: 1, date }];
+}
 
 function startDemo() {
   const seeds = [
@@ -29,13 +34,20 @@ function startDemo() {
       interval: 30, periods: 6, period: 0, lastPaid: paid ? 0 : -1, cancelled: false,
     })),
     activity: [{ title: "Signal Studio charge approved", detail: "15 tADA · Period 1", date: Date.now(), outcome: "approved" }],
+    invoices: sampleInvoices(),
   };
 }
 
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
-    if (Array.isArray(saved?.entries) && Array.isArray(saved.activity)) return saved;
+    if (Array.isArray(saved?.entries) && Array.isArray(saved.activity)) {
+      if (!Array.isArray(saved.invoices)) {
+        const firstCharge = saved.activity.find((item) => item.title === "Signal Studio charge approved" && item.detail === "15 tADA · Period 1");
+        saved.invoices = firstCharge ? sampleInvoices(firstCharge.date) : [];
+      }
+      return saved;
+    }
   } catch {
     // Browser storage is optional for the demo.
   }
@@ -160,6 +172,12 @@ function chargeForm(entry, message) {
     entry.balance -= value;
     entry.paid += value;
     entry.lastPaid = entry.period;
+    state.invoices.unshift({
+      title: entry.name + " subscription",
+      details: "Recurring service charge for the selected billing period.",
+      amount: value, period: entry.period + 1, date: Date.now(),
+    });
+    if (state.invoices.length > 50) state.invoices.length = 50;
     record(entry.name + " charge approved", ada(value) + " · Period " + (entry.period + 1), "approved");
     render("Simulated charge approved.");
     $("detail").querySelector("[type=submit]")?.focus();
@@ -233,6 +251,25 @@ function renderActivity() {
   $("activity-list").replaceChildren(...(rows.length ? rows : [node("p", "empty", "No activity yet.")]));
 }
 
+function renderInvoices() {
+  const rows = state.invoices.map((invoice) => {
+    const row = node("article", "authorization portfolio-row");
+    const heading = node("span");
+    const date = new Date(invoice.date);
+    const issued = node("time", "row-period", "Issued " + invoiceDateFormat.format(date));
+    issued.dateTime = date.toISOString();
+    heading.append(node("strong", "provider-name", invoice.title),
+      node("span", "row-period", "Received · Period " + invoice.period),
+      issued, node("span", "row-period invoice-details", invoice.details),
+      node("span", "row-period", "Simulated payment"));
+    const amount = node("span", "row-cap", ada(invoice.amount));
+    amount.append(node("small", "", "Paid"));
+    row.append(heading, amount);
+    return row;
+  });
+  $("demo-invoice-list").replaceChildren(...(rows.length ? rows : [node("p", "empty", "Test a charge to see a paid demo invoice.")]));
+}
+
 function render(message = "") {
   document.querySelectorAll("[data-filter]").forEach((control) => {
     control.setAttribute("aria-pressed", String(control.dataset.filter === filter));
@@ -240,6 +277,7 @@ function render(message = "") {
   renderTotals();
   renderList();
   renderDetail(message);
+  renderInvoices();
   renderActivity();
 }
 
