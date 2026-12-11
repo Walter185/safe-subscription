@@ -2,7 +2,7 @@
 
 *One approved provider. One charge per billing period. A price cap you control.*
 
-**v1.8** · Cardano DevX Hackathon
+**v1.9 (local preview)** · Cardano DevX Hackathon
 
 The hosted app uses Cardano Preprod and test ADA (tADA).
 
@@ -27,6 +27,13 @@ The project started with the [cardano-init](https://github.com/input-output-hk/c
 ![Demo invoice showing its title, details, amount and paid status](docs/screenshots/demo-invoices-v1.8.jpg)
 
 The dashboard and invoice screenshots show the public simulation with sample data.
+
+## What's new in v1.9 (local preview, not deployed)
+
+- Three records per page, with independent pagination for active subscriptions, past subscriptions and invoices. The public simulation also paginates authorizations, invoices and activity. Invoice search applies before pagination.
+- Compact pastel subscription cards use a rotating palette (mint, pink, lavender, blue and other soft tones), with orange/red warnings taking priority and expired cards remaining neutral. Tap either card face to flip it; action buttons do not trigger the flip. Keyboard users can return using Escape, Enter or Space on the back surface.
+- Equal-width action buttons on the reverse face. The connected dashboard banner has increased internal horizontal padding without changing its outer width.
+- No changes to smart contracts, database migrations or transaction permissions. This is a local UI preview; perform live two-wallet acceptance checks before publishing.
 
 ## What's new in v1.8
 
@@ -156,7 +163,7 @@ The provider can select **Link previous 10 tADA payment** in **Home → Invoices
 
 ### Past subscriptions
 
-Home separates active, expired, and cancelled subscriptions. An expired subscription remains available for the customer to recover any unused balance. Open **Cancelled subscriptions** to view confirmed cancellations stored in Supabase, including the refunded amount, date, and Cardano receipt. Opening the section reads Supabase and checks up to 40 recent transactions on the shared Preprod validators when a background sync is due. New cancellations can be recorded after confirmation when private dashboard access is active. Apply the subscription cancellation history migration before deploying this section.
+Home groups completed (final billing period paid), expired and cancelled subscriptions under **Past subscriptions**, with status filters and a shared three-record page. Completed and expired subscriptions with unspent funds allow customer recovery, but not top-up or new collection in the dashboard. The active count excludes completed subscriptions; prepaid totals still include unspent customer funds. Confirmed refunds use the existing cancellation history classification, which does not preserve the previous completion/expiry reason. Open **Past subscriptions** to view confirmed cancellations stored in Supabase, including the refunded amount, date, and Cardano receipt. Opening the section reads Supabase and checks up to 40 recent transactions on the shared Preprod validators when a background sync is due. New cancellations can be recorded after confirmation when private dashboard access is active. Apply the subscription cancellation history migration before deploying this section.
 
 ### Adding prepaid balance
 
@@ -307,3 +314,7 @@ To target a different network, edit that one line to `preview`, `preprod`, or `m
 ## Mainnet roadmap
 
 Safe Subscription currently supports Preprod only. A future Mainnet release requires independent contract and backend security review, a Mainnet Settings deployment and validator configuration, network-aware wallet checks, Mainnet provider configuration, separate private database and server credentials, ADA denomination and explorer links, and end-to-end testing before accepting real funds. A network label or copy change alone does not enable Mainnet.
+
+### v1.9 UI preview — billing dates
+
+Subscription cards highlight the next available billing date or the start of the current unpaid period, derived from the on-chain schedule. Final paid periods, expired subscriptions and known pending payments have distinct labels. Demo cards show simulated period status rather than real calendar dates. Pagination remains visible for nonempty lists, including single-page results.

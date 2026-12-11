@@ -234,7 +234,9 @@ async function connect({ closeOnSuccess = false, newSubscription = false } = {})
   $("portfolio-list").replaceChildren();
   ++historyRequest;
   $("subscription-history").open = false;
-  $("subscription-history-list").replaceChildren();
+  resetSubscriptionPages();
+  $("expired-subscriptions").hidden = true;
+  $("invoice-pagination").hidden = true;
   lastHistorySnapshot = undefined;
   $("subscription-history-status").textContent = "";
   clearBalanceNotifications();
@@ -373,7 +375,7 @@ function updatePortfolioMetrics(entries) {
     ? ada(entries.reduce((total, entry) => total + (entry.role === "Provider" ? 0 : entry.balance), 0))
     : "—";
   $("portfolio-active-count").textContent = entries
-    ? entries.filter(({ terms }) => terms && terms.startsAt <= now && now < terms.expiresAt).length
+    ? entries.filter(entry => entry.terms && entry.terms.startsAt <= now && subscriptionState(entry, now) === "Active").length
     : "—";
 }
 
@@ -416,7 +418,7 @@ function renderDashboardMode() {
   renderPending();
   $("sync-provider-labels").hidden = !walletAddress || !labelsConfigured || checkingPrivateAccess || !!labelSession;
   $("invoice-portfolio").hidden = !labelsConfigured;
-  $("subscription-history").hidden = !labelsConfigured || !usesSharedDeployment();
+  $("subscription-history").hidden = !walletAddress;
   if ($("subscription-history").open && walletAddress && !demoView) void refreshHistory();
   $("provider-name-note").textContent = labelSession
     ? "Synced privately for this wallet across browsers."
@@ -522,6 +524,164 @@ function renderBalanceNotifications(alerts) {
   }
 }
 
+// Keep open card faces stable across automatic dashboard refreshes.
+const flippedCards = new Set();
+const cardTones = new Map();
+const paletteOrder = [2, 3, 1, 0, 4, 5];
+function cardTone(entry) {
+  const ref = entry.invoiceReference ?? entry.reference;
+  const key = walletAddress + ":" + ref.txHash + ":" + ref.outputIndex;
+  if (!cardTones.has(key)) cardTones.set(key, paletteOrder[cardTones.size % paletteOrder.length]);
+  return cardTones.get(key);
+}
+
+// Each section keeps its own page, even during periodic dashboard refreshes.
+const subscriptionPageIds = ["portfolio-list"];
+let pastFilter = "All";
+let pastPage = 0;
+function subscriptionState(entry, now) {
+  const { startsAt, expiresAt, periodLength } = entry.terms;
+  const total = Math.ceil((expiresAt - startsAt) / periodLength);
+  if (entry.lastPaidPeriod >= total - 1) return "Completed";
+  if (now >= expiresAt) return "Expired";
+  return now < startsAt ? "Scheduled" : "Active";
+}
+function renderPastPages(delta = 0) {
+  const live = $("expired-subscription-list");
+  const history = $("subscription-history-list");
+  const rows = [...live.children, ...history.children];
+  const matches = rows.filter(row => pastFilter === "All" || row.dataset.pastState === pastFilter);
+  const pages = Math.max(1, Math.ceil(matches.length / 3));
+  pastPage = Math.max(0, Math.min(pastPage + delta, pages - 1));
+  const start = pastPage * 3;
+  const visible = new Set(matches.slice(start, start + 3));
+  rows.forEach(row => { row.hidden = !visible.has(row); });
+  $("expired-subscriptions").hidden = ![...live.children].some(row => !row.hidden);
+  history.hidden = ![...history.children].some(row => !row.hidden);
+  $("subscription-history-status").hidden = !["All", "Cancelled"].includes(pastFilter);
+  $("past-empty").hidden = matches.length !== 0;
+  $("past-pagination").hidden = matches.length === 0;
+  $("past-prev").disabled = pastPage === 0;
+  $("past-next").disabled = pastPage >= pages - 1;
+  $("past-page-status").textContent = matches.length ? `Showing ${start + 1}–${Math.min(start + 3, matches.length)} of ${matches.length} · Page ${pastPage + 1}/${pages}` : "";
+}
+for (const button of document.querySelectorAll("[data-past-filter]")) {
+  button.addEventListener("click", () => {
+    pastFilter = button.dataset.pastFilter;
+    pastPage = 0;
+    for (const control of document.querySelectorAll("[data-past-filter]")) control.setAttribute("aria-pressed", String(control === button));
+    renderPastPages();
+  });
+}
+$("past-prev").addEventListener("click", () => renderPastPages(-1));
+$("past-next").addEventListener("click", () => renderPastPages(1));
+const subscriptionPages = new Map();
+function paginateSubscriptions(id, delta = 0) {
+  const rows = [...$(id).children];
+  const pages = Math.max(1, Math.ceil(rows.length / 3));
+  const page = Math.max(0, Math.min((subscriptionPages.get(id) ?? 0) + delta, pages - 1));
+  subscriptionPages.set(id, page);
+  const start = page * 3;
+  rows.forEach((row, index) => { row.hidden = index < start || index >= start + 3; });
+  $(id + "-pagination").hidden = rows.length === 0;
+  $(id + "-prev").disabled = page === 0;
+  $(id + "-next").disabled = page >= pages - 1;
+  $(id + "-page-status").textContent = rows.length ? `Showing ${start + 1}–${Math.min(start + 3, rows.length)} of ${rows.length} · Page ${page + 1}/${pages}` : "";
+}
+function resetSubscriptionPages() {
+  subscriptionPages.clear();
+  pastFilter = "All";
+  pastPage = 0;
+  $("expired-subscription-list").replaceChildren();
+  $("subscription-history-list").replaceChildren();
+  for (const button of document.querySelectorAll("[data-past-filter]")) button.setAttribute("aria-pressed", String(button.dataset.pastFilter === "All"));
+  renderPastPages();
+  flippedCards.clear();
+  cardTones.clear();
+  for (const id of subscriptionPageIds) {
+    $(id).replaceChildren();
+    paginateSubscriptions(id);
+  }
+}
+for (const id of subscriptionPageIds) {
+  $(id + "-prev").addEventListener("click", () => paginateSubscriptions(id, -1));
+  $(id + "-next").addEventListener("click", () => paginateSubscriptions(id, 1));
+}
+// Billing dates are derived from the on-chain schedule, not the last payment timestamp.
+function billingStatus(terms, lastPaidPeriod, now, isPending = false) {
+  const { startsAt, expiresAt, periodLength } = terms;
+  if (isPending) return { label: "Payment status", value: "Pending confirmation", tone: "pending" };
+  if (subscriptionState({ terms, lastPaidPeriod }, now) === "Completed") return { label: "Billing status", value: "Final period paid", tone: "complete" };
+  if (now >= expiresAt) return { label: "Subscription status", value: "Expired", tone: "closed" };
+  const period = Math.max(0, Math.floor((now - startsAt) / periodLength));
+  const next = Math.max(period, lastPaidPeriod + 1);
+  const date = startsAt + next * periodLength;
+  if (date >= expiresAt) return { label: "Billing status", value: "Final period paid", tone: "complete" };
+  return { label: date <= now ? "Payment due since" : "Next billing date", value: invoiceDateFormat.format(new Date(date)), tone: date <= now ? "due" : "upcoming" };
+}
+function billingBadge(info) {
+  const badge = document.createElement("span");
+  badge.className = "billing-highlight billing-" + info.tone;
+  const label = document.createElement("small");
+  label.textContent = info.label;
+  const value = document.createElement("strong");
+  value.textContent = info.value;
+  badge.append(label, value);
+  return badge;
+}
+function renderSubscriptionCard(row, heading, balance, actions, entry, expired) {
+  const key = walletAddress + ":" + entry.reference.txHash + ":" + entry.reference.outputIndex;
+  const palette = cardTone(entry);
+  row.classList.add("flip-card", "tone-" + palette);
+  if (expired) row.classList.add("tone-expired");
+  const inner = document.createElement("div");
+  inner.className = "flip-inner";
+  const front = document.createElement("button");
+  front.type = "button";
+  front.className = "flip-face flip-front";
+  front.setAttribute("aria-label", "Show subscription actions for " + heading.querySelector("strong").textContent);
+  const hint = document.createElement("span");
+  hint.className = "flip-hint";
+  hint.textContent = "View actions ↻";
+  const pendingPayment = entry.invoicePending || ownPending().some(item => item.action === "collect" && sameReference(item.reference, entry.reference)
+    || item.action === "invoice-pay" && (sameReference(item.reference, entry.reference) || (item.invoiceId && item.invoiceId === entry.currentInvoiceId)));
+  front.append(heading, balance);
+  if (entry.terms) front.append(billingBadge(billingStatus(entry.terms, entry.lastPaidPeriod, Date.now(), pendingPayment)));
+  front.append(hint);
+  const back = document.createElement("div");
+  back.className = "flip-face flip-back";
+  back.tabIndex = 0;
+  back.setAttribute("aria-label", "Subscription actions. Click the card background or press Escape to return.");
+  const toolbar = document.createElement("div");
+  toolbar.className = "flip-toolbar";
+  const name = document.createElement("strong");
+  name.textContent = heading.querySelector("strong").textContent;
+  toolbar.append(name);
+  back.append(toolbar, actions);
+  inner.append(front, back);
+  row.append(inner);
+  function setFlipped(open, focus = false) {
+    if (open) flippedCards.add(key); else flippedCards.delete(key);
+    row.classList.toggle("is-flipped", open);
+    front.inert = open;
+    back.inert = !open;
+    front.setAttribute("aria-expanded", String(open));
+    front.setAttribute("aria-hidden", String(open));
+    back.setAttribute("aria-hidden", String(!open));
+    if (focus) (open ? back : front).focus({ preventScroll: true });
+  }
+  front.addEventListener("click", () => setFlipped(true, true));
+  back.addEventListener("click", event => {
+    if (!event.target.closest("button, a, input, select, textarea, label, [role=button]")) setFlipped(false, true);
+  });
+  back.addEventListener("keydown", event => {
+    if (event.key === "Escape" || (event.target === back && ["Enter", " "].includes(event.key))) {
+      event.preventDefault(); event.stopPropagation(); setFlipped(false, true);
+    }
+  });
+  setFlipped(flippedCards.has(key));
+}
+
 async function refreshPortfolio({ background = false } = {}) {
   const request = ++portfolioRequest;
   const list = $("portfolio-list");
@@ -536,6 +696,8 @@ async function refreshPortfolio({ background = false } = {}) {
     list.replaceChildren();
     expiredList.replaceChildren();
     $("expired-subscriptions").hidden = true;
+    $("portfolio-list-pagination").hidden = true;
+    renderPastPages();
   }
   void refreshWalletBalance(request, wallet, walletAddress);
   const invoicesRequest = refreshInvoices({ background });
@@ -560,7 +722,7 @@ async function refreshPortfolio({ background = false } = {}) {
       periods: entries.map(({ terms }) => now >= terms.expiresAt
         ? null : Math.floor((now - terms.startsAt) / terms.periodLength)),
     });
-    message.textContent = entries.some((entry) => entry.terms.expiresAt > now) ? "" : "This wallet has no active subscriptions.";
+    message.textContent = entries.some(entry => ["Active", "Scheduled"].includes(subscriptionState(entry, now))) ? "" : "This wallet has no active subscriptions.";
     const submission = $("portfolio-submission");
     if (!submission.hidden && submission.dataset.action === "fund" && entries.some((entry) =>
       entry.reference.txHash === submission.dataset.txHash)) {
@@ -573,7 +735,11 @@ async function refreshPortfolio({ background = false } = {}) {
     for (const entry of entries) {
       const row = document.createElement("article");
       row.className = "authorization portfolio-row";
-      const expired = entry.terms.expiresAt <= now;
+      const state = subscriptionState(entry, now);
+      const expired = state === "Expired";
+      const completed = state === "Completed";
+      const past = expired || completed;
+      if (past) row.dataset.pastState = state;
       const customer = entry.role !== "Provider";
       const provider = entry.role !== "Customer";
       const heading = document.createElement("span");
@@ -586,10 +752,14 @@ async function refreshPortfolio({ background = false } = {}) {
       const reference = document.createElement("span");
       reference.className = "row-period";
       reference.textContent = entry.terms
-        ? "Your role: " + entry.role + " · " + (expired ? "Expired" : now < entry.terms.startsAt ? "Scheduled" : "Active") + " · " + ada(entry.terms.minimum) + "–" + ada(entry.terms.maximum)
+        ? entry.role + " · " + state
         : entry.reference.txHash.slice(0, 10) + "…" + entry.reference.txHash.slice(-6) + "#" + entry.reference.outputIndex;
       heading.append(title, reference);
       if (entry.terms) {
+        const range = document.createElement("span");
+        range.className = "row-period subscription-price-range";
+        range.textContent = amountFormat.format(entry.terms.minimum / 1_000_000) + "–" + ada(entry.terms.maximum);
+        heading.append(range);
         const schedule = document.createElement("span");
         schedule.className = "row-period";
         const days = entry.terms.periodLength / 86_400_000;
@@ -618,29 +788,22 @@ async function refreshPortfolio({ background = false } = {}) {
       async function openDetails({ cancel = false } = {}) {
         setReference(entry.reference);
         const direct = $("direct-collection");
-        direct.hidden = cancel || !provider || expired;
+        direct.hidden = cancel || !provider || past;
         direct.open = false;
         manage.elements.amount.value = provider && entry.terms ? entry.terms.minimum / 1_000_000 : "";
         if (entry.terms) renderSubscriptionTerms(entry);
         $("cancel-subscription").hidden = !cancel;
+        $("cancel-subscription").textContent = past ? "Recover balance" : "Cancel subscription";
         await openWallet("manage");
       }
       action("Details", () => void openDetails());
-      if (provider && !expired && labelsConfigured && usesSharedDeployment() && entry.terms) {
+      if (provider && !past && labelsConfigured && usesSharedDeployment() && entry.terms) {
         const { startsAt, expiresAt, periodLength } = entry.terms;
         const period = Math.floor((now - startsAt) / periodLength);
         const currentInvoice = invoices?.find((invoice) => invoice.role === "Provider"
           && sameReference(invoice.reference, entry.invoiceReference ?? entry.reference)
           && invoice.period === period + 1);
         if (now >= expiresAt || now < startsAt || period <= entry.lastPaidPeriod) {
-          const info = document.createElement("span");
-          info.className = "row-period";
-          const next = Math.max(startsAt, startsAt + (entry.lastPaidPeriod + 1) * periodLength);
-          const paid = now >= startsAt && period <= entry.lastPaidPeriod;
-          info.textContent = (paid ? "Current billing period paid. " : "")
-            + (now < expiresAt && next < expiresAt
-              ? "Next billing period: " + new Date(next).toLocaleString() : "No billing periods remaining.");
-          heading.append(info);
           action("Issue invoice", () => {}, "button-primary");
           actions.lastElementChild.disabled = true;
         } else if (currentInvoice) {
@@ -662,7 +825,7 @@ async function refreshPortfolio({ background = false } = {}) {
         }
       }
       if (customer) {
-        if (!expired) {
+        if (!past) {
           const recharge = () => {
             topUpReference = entry.reference;
             topUpForm.reset();
@@ -681,16 +844,20 @@ async function refreshPortfolio({ background = false } = {}) {
             alerts.push({ ...risk, name: title.textContent, recharge });
           }
         }
-        if (!expired) action("Edit", () => void openEdit(entry));
-        action(expired ? "Recover balance" : "Cancel", async () => {
+        if (!past) action("Edit", () => void openEdit(entry));
+        action(past ? "Recover balance" : "Cancel", async () => {
           await openDetails({ cancel: true });
           $("cancel-subscription").focus();
         }, "button-danger");
       }
-      row.append(heading, balance, actions);
-      (expired ? expiredList : list).append(row);
+      const currentPeriod = Math.floor((now - entry.terms.startsAt) / entry.terms.periodLength) + 1;
+      const billingInvoice = invoices?.find(invoice => sameReference(invoice.reference, entry.invoiceReference ?? entry.reference) && invoice.period === currentPeriod);
+      renderSubscriptionCard(row, heading, balance, actions, { ...entry, currentInvoiceId: billingInvoice?.id, invoicePending: billingInvoice?.status === "Submitted" }, past);
+      if (completed) row.classList.add("tone-completed");
+      (past ? expiredList : list).append(row);
     }
-    $("expired-subscriptions").hidden = !expiredList.childElementCount;
+    paginateSubscriptions("portfolio-list");
+    renderPastPages();
     renderBalanceNotifications(alerts);
     lastPortfolioSnapshot = snapshot;
   } catch (error) {
@@ -718,10 +885,11 @@ async function refreshHistory() {
   const address = walletAddress;
   const list = $("subscription-history-list");
   const status = $("subscription-history-status");
-  if (!address || !labelSession) {
+  if (!address || !labelSession || !labelsConfigured || !usesSharedDeployment()) {
     list.replaceChildren();
     lastHistorySnapshot = undefined;
-    status.textContent = "Unlock names and invoices to view your private subscription history.";
+    renderPastPages();
+    status.textContent = !labelsConfigured || !usesSharedDeployment() ? "Cancelled history is unavailable for this deployment." : "Unlock names and invoices to view cancelled subscription history.";
     return;
   }
   if (!list.childElementCount) status.textContent = "Loading past subscriptions…";
@@ -744,6 +912,7 @@ async function refreshHistory() {
     for (const entry of rows) {
       const row = document.createElement("article");
       row.className = "authorization portfolio-row";
+      row.dataset.pastState = "Cancelled";
       const heading = document.createElement("div");
       const title = document.createElement("strong");
       title.className = "provider-name";
@@ -768,6 +937,7 @@ async function refreshHistory() {
       row.append(heading, refunded, proof);
       list.append(row);
     }
+    renderPastPages();
   } catch (error) {
     if (request === historyRequest && address === walletAddress) {
       status.textContent = privateSessionNeedsApproval(error)
@@ -810,6 +980,7 @@ async function refreshInvoices({ background = false } = {}) {
     list.replaceChildren();
     $("invoice-search").disabled = true;
     $("invoice-search-empty").hidden = true;
+    $("invoice-pagination").hidden = true;
   }
   if (!walletAddress || !labelsConfigured || demoView) return;
   if (!labelSession) {
@@ -920,21 +1091,45 @@ async function refreshInvoices({ background = false } = {}) {
   }
 }
 
+const invoicePageSize = 3;
+let invoicePage = 0;
+let invoicePageWallet;
+
+function matchingInvoices() {
+  const query = $("invoice-search").value.trim().toLowerCase();
+  return [...$("invoice-list").children].filter(row => row.dataset.invoiceSearch.includes(query));
+}
+
 function focusInvoice(id) {
+  $("invoice-portfolio").open = true;
   $("invoice-search").value = "";
+  const entries = matchingInvoices();
+  const index = entries.findIndex(row => row.dataset.invoiceId === id);
+  invoicePage = index < 0 ? 0 : Math.floor(index / invoicePageSize);
   filterInvoices();
-  const row = $("invoice-list").querySelector('[data-invoice-id="' + CSS.escape(id) + '"]');
+  const row = entries[index];
   (row ?? $("invoice-title")).scrollIntoView({ block: "nearest" });
   if (row) row.tabIndex = -1;
   (row ?? $("invoice-title")).focus({ preventScroll: true });
 }
 
 function filterInvoices() {
-  const query = $("invoice-search").value.trim().toLowerCase();
+  if (invoicePageWallet !== walletAddress) { invoicePageWallet = walletAddress; invoicePage = 0; }
   const entries = [...$("invoice-list").children];
-  for (const row of entries) row.hidden = !row.dataset.invoiceSearch.includes(query);
-  $("invoice-search-empty").hidden = !entries.length || entries.some((row) => !row.hidden);
+  const matches = matchingInvoices();
+  const pages = Math.max(1, Math.ceil(matches.length / invoicePageSize));
+  invoicePage = Math.max(0, Math.min(invoicePage, pages - 1));
+  const start = invoicePage * invoicePageSize;
+  const visible = new Set(matches.slice(start, start + invoicePageSize));
+  for (const row of entries) row.hidden = !visible.has(row);
+  $("invoice-search-empty").hidden = !entries.length || matches.length > 0;
+  $("invoice-pagination").hidden = matches.length === 0;
+  $("invoice-prev").disabled = invoicePage === 0;
+  $("invoice-next").disabled = invoicePage >= pages - 1;
+  $("invoice-page-status").textContent = matches.length ? `Showing ${start + 1}–${Math.min(start + invoicePageSize, matches.length)} of ${matches.length} · Page ${invoicePage + 1}/${pages}` : "";
 }
+$("invoice-prev").addEventListener("click", () => { invoicePage--; filterInvoices(); });
+$("invoice-next").addEventListener("click", () => { invoicePage++; filterInvoices(); });
 
 async function transact(action, data) {
   if (!wallet) throw new Error("Connect Lace first.");
@@ -1064,7 +1259,7 @@ function startSubscription() {
 }
 $("portfolio-fund").addEventListener("click", startSubscription);
 $("demo-new-subscription").addEventListener("click", startSubscription);
-$("invoice-search").addEventListener("input", filterInvoices);
+$("invoice-search").addEventListener("input", () => { invoicePage = 0; filterInvoices(); });
 $("invoice-link-receipt").addEventListener("click", async (event) => {
   const button = event.currentTarget;
   if (button.disabled || !walletAddress) return;
@@ -1139,7 +1334,9 @@ function disconnectWallet() {
   $("portfolio-list").replaceChildren();
   ++historyRequest;
   $("subscription-history").open = false;
-  $("subscription-history-list").replaceChildren();
+  resetSubscriptionPages();
+  $("expired-subscriptions").hidden = true;
+  $("invoice-pagination").hidden = true;
   lastHistorySnapshot = undefined;
   $("subscription-history-status").textContent = "";
   clearBalanceNotifications();
@@ -1238,6 +1435,7 @@ invoiceEditForm.addEventListener("submit", run(async () => {
     details: fields.get("details"),
   });
   dialog.close();
+  $("invoice-portfolio").open = true;
   $("invoice-title").focus();
   void refreshInvoices();
 }));

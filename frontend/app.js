@@ -87,6 +87,24 @@ function button(label, className, onClick) {
   return element;
 }
 
+// The public simulation also limits each list to three records per page.
+const demoPages = new Map();
+function renderDemoPage(id, rows, emptyMessage) {
+  const pages = Math.max(1, Math.ceil(rows.length / 3));
+  const page = Math.max(0, Math.min(demoPages.get(id) ?? 0, pages - 1));
+  demoPages.set(id, page);
+  const start = page * 3;
+  $(id).replaceChildren(...(rows.length ? rows.slice(start, start + 3) : [node("p", "empty", emptyMessage)]));
+  $(id + "-pagination").hidden = rows.length === 0;
+  $(id + "-prev").disabled = page === 0;
+  $(id + "-next").disabled = page >= pages - 1;
+  $(id + "-page-status").textContent = rows.length ? `Showing ${start + 1}–${Math.min(start + 3, rows.length)} of ${rows.length} · Page ${page + 1}/${pages}` : "";
+}
+for (const [id, update] of [["authorizations", renderList], ["demo-invoice-list", renderInvoices], ["activity-list", renderActivity]]) {
+  $(id + "-prev").addEventListener("click", () => { demoPages.set(id, (demoPages.get(id) ?? 0) - 1); update(); });
+  $(id + "-next").addEventListener("click", () => { demoPages.set(id, (demoPages.get(id) ?? 0) + 1); update(); });
+}
+
 function renderTotals() {
   $("active-count").textContent = state.entries.filter((entry) => statusOf(entry) === "Active").length;
   for (const [id, field] of [["funded-total", "balance"], ["paid-total", "paid"]]) {
@@ -103,25 +121,32 @@ function renderList() {
   const entries = state.entries.filter((entry) => filter === "all" || statusOf(entry).toLowerCase() === filter);
   if (!entries.some((entry) => entry.id === selected)) selected = entries[0]?.id;
   const rows = entries.map((entry) => {
-    const row = button("", "authorization", () => {
+    const status = statusOf(entry);
+    const palette = [2, 3, 1, 4, 5, 0];
+    const row = button("", "authorization demo-subscription-card tone-" + palette[state.entries.indexOf(entry) % palette.length], () => {
       selected = entry.id;
       render();
       focusSelection();
     });
     row.setAttribute("aria-pressed", String(selected === entry.id));
-    const initials = entry.name.split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
-    const icon = node("span", "provider-icon", initials);
-    icon.setAttribute("aria-hidden", "true");
+    if (status !== "Active") row.classList.add("tone-expired");
+    else if (entry.balance < entry.min) row.classList.add("balance-critical");
+    else if (entry.balance < entry.max * 2) row.classList.add("balance-warning");
     const description = node("span");
-    const status = statusOf(entry);
-    description.append(node("span", "provider-name", entry.name),
-      node("span", "row-period", status === "Active" ? "Every " + entry.interval + " days" : status));
-    const cap = node("span", "row-cap", ada(entry.max));
-    cap.append(node("small", "", "Price cap"));
-    row.append(icon, description, cap);
+    description.append(node("strong", "provider-name", entry.name),
+      node("span", "row-period", status + " · " + ada(entry.min) + "–" + ada(entry.max)),
+      node("span", "row-period", "Every " + entry.interval + " days · Period " + Math.min(entry.period + 1, entry.periods) + " of " + entry.periods));
+    const cap = node("span", "row-cap", ada(entry.balance));
+    cap.append(node("small", "", "Prepaid balance"));
+    row.append(description, cap);
+    const billing = node("span", "billing-highlight billing-" + (status !== "Active" ? "closed" : entry.lastPaid >= entry.periods - 1 ? "complete" : entry.lastPaid >= entry.period ? "upcoming" : "due"));
+    const next = Math.max(entry.period, entry.lastPaid + 1);
+    billing.append(node("small", "", "Simulated billing status"), node("strong", "", status !== "Active" ? status : next >= entry.periods ? "Final period paid" : next === entry.period ? "Payment due · Period " + (next + 1) : "Next billing period · " + (next + 1)));
+    row.append(billing);
+    row.append(node("span", "flip-hint", "View details ↗"));
     return row;
   });
-  $("authorizations").replaceChildren(...(rows.length ? rows : [node("p", "empty", "No authorizations in this view.")]));
+  renderDemoPage("authorizations", rows, "No authorizations in this view.");
 }
 
 function chargeError(entry, amount, address) {
@@ -235,7 +260,7 @@ function renderDetail(message) {
 }
 
 function renderActivity() {
-  const rows = state.activity.slice(0, 5).map((entry) => {
+  const rows = state.activity.map((entry) => {
     const row = node("div", "activity-row");
     // Older demo records only stored the outcome in their title.
     const legacyOutcome = entry.title.match(/ charge (approved|rejected)$/)?.[1];
@@ -248,7 +273,7 @@ function renderActivity() {
     row.append(heading, time);
     return row;
   });
-  $("activity-list").replaceChildren(...(rows.length ? rows : [node("p", "empty", "No activity yet.")]));
+  renderDemoPage("activity-list", rows, "No activity yet.");
 }
 
 function renderInvoices() {
@@ -267,7 +292,7 @@ function renderInvoices() {
     row.append(heading, amount);
     return row;
   });
-  $("demo-invoice-list").replaceChildren(...(rows.length ? rows : [node("p", "empty", "Test a charge to see a paid demo invoice.")]));
+  renderDemoPage("demo-invoice-list", rows, "Test a charge to see a paid demo invoice.");
 }
 
 function render(message = "") {
@@ -283,6 +308,7 @@ function render(message = "") {
 
 document.querySelectorAll("[data-filter]").forEach((control) => control.addEventListener("click", () => {
   filter = control.dataset.filter;
+  demoPages.set("authorizations", 0);
   render();
 }));
 

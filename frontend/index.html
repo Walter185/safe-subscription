@@ -4,11 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Manage recurring payments with provider-specific authorizations and spending caps.">
-    <link rel="stylesheet" href="./styles.css?v=1.8">
-    <link rel="stylesheet" href="./subscription-cards.css?v=1.8">
+    <link rel="stylesheet" href="./styles.css?v=1.9">
+    <link rel="stylesheet" href="./subscription-cards.css?v=1.9-r3">
     <script defer src="./vendor/sweetalert2.all.min.js"></script>
-    <script type="module" src="./app.js"></script>
-    <script type="module" src="./preprod.js?v=1.8-invoices"></script>
+    <script type="module" src="./app.js?v=1.9-r3"></script>
+    <script type="module" src="./preprod.js?v=1.9-r3"></script>
     <title>Safe Subscription</title>
   </head>
   <body>
@@ -65,23 +65,23 @@
       <section class="wallet-dashboard" id="wallet-dashboard" aria-labelledby="wallet-dashboard-title" hidden>
         <div class="wallet-dashboard-heading">
           <div class="hero-art" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="orbit orbit-three"></span><span class="orbit-dot dot-one"></span><span class="orbit-dot dot-two"></span><span class="brand-icon hero-mark"><i></i></span></div>
-          <div>
+          <div class="dashboard-hero-copy">
             <span class="network"><i></i> Cardano Preprod</span>
             <h1 id="wallet-dashboard-title" tabindex="-1">Your subscriptions</h1>
             <p id="portfolio-address" class="wallet-meta"></p>
-          </div>
           <div class="wallet-dashboard-actions">
             <button class="button button-primary" id="portfolio-fund" type="button">New subscription</button>
             <button class="button button-outline" id="portfolio-demo" type="button">View demo</button>
           </div>
-        </div>
+          </div>
         <dl class="metrics wallet-metrics" aria-label="Preprod balance and subscriptions">
           <div class="metric"><dt>Lace balance</dt><dd id="portfolio-wallet-balance">—</dd><small>Available in the connected wallet</small></div>
           <div class="metric"><dt>Your prepaid funds</dt><dd id="portfolio-prepaid-balance">—</dd><small>Held in your subscriptions</small></div>
           <div class="metric"><dt>Active subscriptions</dt><dd id="portfolio-active-count">—</dd><small>As customer or provider</small></div>
         </dl>
+        </div>
         <section class="wallet-portfolio" aria-labelledby="portfolio-title">
-          <div class="section-header"><h2 id="portfolio-title" tabindex="-1">Active subscriptions</h2></div>
+          <div class="section-header"><h2 class="dashboard-section-title" id="portfolio-title" tabindex="-1">Active subscriptions</h2></div>
           <p class="wallet-meta" id="portfolio-status" role="status"></p>
           <div id="portfolio-pending" role="status" aria-live="polite"></div>
           <div id="portfolio-submission" hidden>
@@ -89,18 +89,34 @@
             <a class="transaction-link" id="portfolio-submission-link" target="_blank" rel="noopener noreferrer">View transaction in Preprod explorer</a>
           </div>
           <div id="portfolio-list" class="authorization-list subscription-cards"></div>
+          <nav id="portfolio-list-pagination" class="invoice-pagination" aria-label="Active subscriptions pages" hidden>
+            <button id="portfolio-list-prev" class="button button-outline" type="button">Previous</button>
+            <span id="portfolio-list-page-status" aria-live="polite"></span>
+            <button id="portfolio-list-next" class="button button-outline" type="button">Next</button>
+          </nav>
         </section>
-        <details class="wallet-portfolio" id="expired-subscriptions" hidden>
-          <summary>Expired subscriptions</summary>
-          <div id="expired-subscription-list" class="authorization-list subscription-cards"></div>
-        </details>
         <details class="wallet-portfolio" id="subscription-history" hidden>
-          <summary>Cancelled subscriptions</summary>
+          <summary>Past subscriptions</summary>
+          <div class="filters past-filters" role="group" aria-label="Past subscription status">
+            <button type="button" data-past-filter="All" aria-pressed="true">All</button>
+            <button type="button" data-past-filter="Completed" aria-pressed="false">Completed</button>
+            <button type="button" data-past-filter="Expired" aria-pressed="false">Expired</button>
+            <button type="button" data-past-filter="Cancelled" aria-pressed="false">Cancelled</button>
+          </div>
+          <div id="expired-subscriptions">
+            <div id="expired-subscription-list" class="authorization-list subscription-cards"></div>
+          </div>
           <p class="wallet-meta" id="subscription-history-status" role="status"></p>
           <div id="subscription-history-list" class="authorization-list"></div>
+          <p class="wallet-meta" id="past-empty" hidden>No subscriptions match this filter.</p>
+          <nav id="past-pagination" class="invoice-pagination" aria-label="Past subscriptions pages" hidden>
+            <button id="past-prev" class="button button-outline" type="button">Previous</button>
+            <span id="past-page-status" aria-live="polite"></span>
+            <button id="past-next" class="button button-outline" type="button">Next</button>
+          </nav>
         </details>
-        <section class="wallet-portfolio invoice-portfolio" id="invoice-portfolio" aria-labelledby="invoice-title" hidden>
-          <div class="section-header"><h2 id="invoice-title" tabindex="-1">Invoices</h2></div>
+        <details class="wallet-portfolio invoice-portfolio" id="invoice-portfolio" aria-labelledby="invoice-title" hidden>
+          <summary id="invoice-title">Invoices</summary>
           <button class="button button-outline" id="sync-provider-labels" type="button" hidden>Unlock names and invoices</button>
           <p class="wallet-message" id="provider-label-sync-status" role="status"></p>
           <p class="wallet-meta" id="invoice-status" role="status"></p>
@@ -108,45 +124,65 @@
           <p class="wallet-meta" id="invoice-search-empty" role="status" hidden>No invoices match your search.</p>
           <button class="button button-outline" id="invoice-link-receipt" type="button" hidden>Link previous 10 tADA payment</button>
           <div id="invoice-list" class="authorization-list"></div>
-        </section>
+          <nav id="invoice-pagination" class="invoice-pagination" aria-label="Invoice pages" hidden>
+            <button id="invoice-prev" class="button button-outline" type="button">Previous</button>
+            <span id="invoice-page-status" aria-live="polite"></span>
+            <button id="invoice-next" class="button button-outline" type="button">Next</button>
+          </nav>
+        </details>
       </section>
       <div id="demo-dashboard" hidden>
-      <section class="hero" aria-labelledby="page-title">
+      <section class="wallet-dashboard-heading" aria-labelledby="page-title">
         <div class="hero-art" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="orbit orbit-three"></span><span class="orbit-dot dot-one"></span><span class="orbit-dot dot-two"></span><span class="orbit-dot dot-three"></span><span class="brand-icon hero-mark"><i></i></span></div>
-        <div class="hero-body">
+        <div class="dashboard-hero-copy">
           <span class="demo-badge"><i></i> Simulation</span>
-          <h1 id="page-title" tabindex="-1">Subscriptions</h1>
+          <h1 id="page-title" tabindex="-1">Your subscriptions</h1>
           <p>Approve a provider, set a price range, and stay in control of every recurring payment.</p>
           <div class="demo-actions">
             <button class="button button-light" id="demo-new-subscription" type="button">New subscription</button>
             <button class="button button-outline" id="new-authorization" type="button">New demo subscription</button>
           </div>
         </div>
-      </section>
-      <dl class="metrics" aria-label="Subscription totals">
+      <dl class="metrics wallet-metrics" aria-label="Simulation totals">
         <div class="metric"><dt>Active authorizations</dt><dd id="active-count">0</dd></div>
         <div class="metric"><dt>Available prepaid balance</dt><dd id="funded-total">0 <small>tADA</small></dd></div>
         <div class="metric"><dt>Authorized charges</dt><dd id="paid-total">0 <small>tADA</small></dd></div>
       </dl>
+      </section>
       <div class="dashboard">
         <section class="ledger" aria-labelledby="ledger-title">
-          <div class="section-header"><div><h2 id="ledger-title">Your authorizations</h2><p>Control who can charge you and how much.</p></div><button class="button button-outline" id="low-balance-demo" type="button">Try low-balance demo</button></div>
+          <div class="section-header"><div><h2 class="dashboard-section-title" id="ledger-title">Subscriptions</h2><p>Control who can charge you and how much.</p></div><button class="button button-outline" id="low-balance-demo" type="button">Try low-balance demo</button></div>
           <div class="filters" role="group" aria-label="Filter authorizations">
             <button type="button" data-filter="all" aria-pressed="true">All</button>
             <button type="button" data-filter="active" aria-pressed="false">Active</button>
             <button type="button" data-filter="cancelled" aria-pressed="false">Cancelled</button>
           </div>
-          <div id="authorizations" class="authorization-list"></div>
+          <div id="authorizations" class="authorization-list subscription-cards"></div>
+          <nav id="authorizations-pagination" class="invoice-pagination" aria-label="Demo authorizations pages" hidden>
+            <button id="authorizations-prev" class="button button-outline" type="button">Previous</button>
+            <span id="authorizations-page-status" aria-live="polite"></span>
+            <button id="authorizations-next" class="button button-outline" type="button">Next</button>
+          </nav>
         </section>
         <aside class="detail" id="detail" aria-label="Selected authorization"></aside>
       </div>
-      <section class="wallet-portfolio invoice-portfolio" aria-labelledby="demo-invoice-title">
-        <div class="section-header"><h2 id="demo-invoice-title">Demo invoices</h2></div>
+      <details class="wallet-portfolio invoice-portfolio" aria-labelledby="demo-invoice-title">
+        <summary id="demo-invoice-title">Demo invoices</summary>
         <div id="demo-invoice-list" class="authorization-list"></div>
-      </section>
+          <nav id="demo-invoice-list-pagination" class="invoice-pagination" aria-label="Demo invoices pages" hidden>
+            <button id="demo-invoice-list-prev" class="button button-outline" type="button">Previous</button>
+            <span id="demo-invoice-list-page-status" aria-live="polite"></span>
+            <button id="demo-invoice-list-next" class="button button-outline" type="button">Next</button>
+          </nav>
+      </details>
       <section class="activity" aria-labelledby="activity-title">
-        <div class="section-header"><div><h2 id="activity-title">Recent activity</h2><p>Simulated charges, refunds, and new authorizations.</p></div></div>
+        <div class="section-header"><div><h2 class="dashboard-section-title" id="activity-title">Recent activity</h2><p>Simulated charges, refunds, and new authorizations.</p></div></div>
         <div id="activity-list"></div>
+          <nav id="activity-list-pagination" class="invoice-pagination" aria-label="Demo activity pages" hidden>
+            <button id="activity-list-prev" class="button button-outline" type="button">Previous</button>
+            <span id="activity-list-page-status" aria-live="polite"></span>
+            <button id="activity-list-next" class="button button-outline" type="button">Next</button>
+          </nav>
       </section>
       <button class="button button-outline" id="return-to-wallet" type="button" hidden>Back to wallet authorizations</button>
       </div>
@@ -158,7 +194,7 @@
           <span class="footer-credit">© 2026 · Developed by <strong>Walter Liendo</strong></span>
         </div>
         <nav class="footer-links" aria-label="Project links">
-          <span class="footer-version" aria-label="Version 1.8">v1.8</span>
+          <span class="footer-version" aria-label="Version 1.9">v1.9</span>
           <a href="https://github.com/Walter185/safe-subscription/blob/main/docs/local-verification.md">Local test results</a>
           <a href="https://github.com/Walter185/safe-subscription">GitHub</a>
         </nav>
