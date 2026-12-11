@@ -67,6 +67,9 @@ h1, h2, h3, .brand, .metric dd, .chain-nav strong { font-family: Chivo, system-u
 .wallet-dashboard-heading .hero-art { opacity: .42; left: 86%; }
 .wallet-dashboard-heading h1 { font-size: clamp(2rem, 5vw, 3.3rem); letter-spacing: -.055em; margin: 9px 0 3px; }
 .wallet-dashboard-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wallet-portfolio > summary { cursor: pointer; font-size: 1rem; font-weight: 700; }
+.wallet-portfolio[open] > summary { margin-bottom: 10px; }
+.wallet-portfolio + details.wallet-portfolio { margin-top: 14px; }
 .wallet-portfolio { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 20px; }
 .lace-restore-status {
   position: fixed;

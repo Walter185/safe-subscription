@@ -39,6 +39,13 @@ let invoiceSelection;
 let topUpReference;
 let invoiceRequest = 0;
 let historyRequest = 0;
+let lastPortfolioSnapshot;
+let lastInvoiceSnapshot;
+let lastHistorySnapshot;
+let updatingDashboard = false;
+const historyBackfills = new Map();
+const historySyncedAt = new Map();
+const historyBackfillInterval = 86_400_000;
 let noticeShown = false;
 const pendingKey = "safe-subscription-pending-v1";
 let pending = [];
@@ -225,6 +232,7 @@ async function connect({ closeOnSuccess = false, newSubscription = false } = {})
   ++historyRequest;
   $("subscription-history").open = false;
   $("subscription-history-list").replaceChildren();
+  lastHistorySnapshot = undefined;
   $("subscription-history-status").textContent = "";
   clearBalanceNotifications();
   renderWallet();
@@ -480,7 +488,7 @@ async function restoreProviderLabels(activeWallet, address) {
   } catch (error) {
     if (wallet !== activeWallet) return;
     if (!privateSessionNeedsApproval(error)) {
-      $("provider-label-sync-status").textContent = "Private data is temporarily unavailable. Refresh to try again.";
+      $("provider-label-sync-status").textContent = "Private data is temporarily unavailable.";
     }
   }
 }
@@ -511,21 +519,23 @@ function renderBalanceNotifications(alerts) {
   }
 }
 
-async function refreshPortfolio() {
+async function refreshPortfolio({ background = false } = {}) {
   const request = ++portfolioRequest;
   const list = $("portfolio-list");
   const expiredList = $("expired-subscription-list");
-  $("expired-subscriptions").hidden = true;
-  expiredList.replaceChildren();
   const message = $("portfolio-status");
   if (!walletAddress || demoView) return;
   $("balance-notifications").hidden = false;
-  $("portfolio-wallet-balance").textContent = "—";
-  updatePortfolioMetrics();
+  if (!background) {
+    $("portfolio-wallet-balance").textContent = "—";
+    updatePortfolioMetrics();
+    clearBalanceNotifications();
+    list.replaceChildren();
+    expiredList.replaceChildren();
+    $("expired-subscriptions").hidden = true;
+  }
   void refreshWalletBalance(request, wallet, walletAddress);
-  const invoicesRequest = refreshInvoices();
-  clearBalanceNotifications();
-  list.replaceChildren();
+  const invoicesRequest = refreshInvoices({ background });
   if (!providerReady) {
     message.textContent = "Preprod is unavailable on this deployment.";
     return;
@@ -534,7 +544,7 @@ async function refreshPortfolio() {
     message.textContent = "Launch or import the protocol settings to load your authorizations.";
     return;
   }
-  message.textContent = "Loading authorizations for this wallet…";
+  if (!background) message.textContent = "Loading authorizations for this wallet…";
   try {
     const [entries, invoices] = await Promise.all([
       api("portfolio", { deployment, address: walletAddress, invoiceReferences: !!labelSession }), invoicesRequest,
@@ -542,12 +552,20 @@ async function refreshPortfolio() {
     if (request !== portfolioRequest) return;
     updatePortfolioMetrics(entries);
     const now = Date.now();
+    const snapshot = JSON.stringify({
+      address: walletAddress, entries, invoices, pending: ownPending(), labelSession,
+      periods: entries.map(({ terms }) => now >= terms.expiresAt
+        ? null : Math.floor((now - terms.startsAt) / terms.periodLength)),
+    });
     message.textContent = entries.some((entry) => entry.terms.expiresAt > now) ? "" : "This wallet has no active subscriptions.";
     const submission = $("portfolio-submission");
     if (!submission.hidden && submission.dataset.action === "fund" && entries.some((entry) =>
       entry.reference.txHash === submission.dataset.txHash)) {
       $("portfolio-submission-status").textContent = "Subscription confirmed on Cardano Preprod.";
     }
+    if (background && snapshot === lastPortfolioSnapshot) return;
+    list.replaceChildren();
+    expiredList.replaceChildren();
     const alerts = [];
     for (const entry of entries) {
       const row = document.createElement("article");
@@ -671,31 +689,55 @@ async function refreshPortfolio() {
     }
     $("expired-subscriptions").hidden = !expiredList.childElementCount;
     renderBalanceNotifications(alerts);
+    lastPortfolioSnapshot = snapshot;
   } catch (error) {
-    if (request === portfolioRequest) message.textContent = error.message;
+    if (request === portfolioRequest && (!background || !list.childElementCount)) message.textContent = error.message;
   }
 }
 
-async function refreshHistory(sync = false) {
+function syncHistoryIfDue(address) {
+  if (historyBackfills.has(address)) return historyBackfills.get(address);
+  const key = "safe-subscription-history-sync:" + address;
+  let lastSync = historySyncedAt.get(address) ?? 0;
+  try { lastSync = Math.max(lastSync, Number(localStorage.getItem(key)) || 0); } catch {}
+  if (Date.now() - lastSync < historyBackfillInterval) return undefined;
+  const syncing = api("history-sync", { address }).then(() => {
+    const syncedAt = Date.now();
+    historySyncedAt.set(address, syncedAt);
+    try { localStorage.setItem(key, String(syncedAt)); } catch {}
+  }).finally(() => historyBackfills.delete(address));
+  historyBackfills.set(address, syncing);
+  return syncing;
+}
+
+async function refreshHistory() {
   const request = ++historyRequest;
   const address = walletAddress;
   const list = $("subscription-history-list");
   const status = $("subscription-history-status");
-  const button = $("subscription-history-sync");
-  button.hidden = !labelSession;
   if (!address || !labelSession) {
     list.replaceChildren();
+    lastHistorySnapshot = undefined;
     status.textContent = "Unlock names and invoices to view your private subscription history.";
     return;
   }
-  if (sync) button.disabled = true;
-  status.textContent = sync ? "Checking recent cancellations on Cardano…" : "Loading past subscriptions…";
+  if (!list.childElementCount) status.textContent = "Loading past subscriptions…";
   try {
-    if (sync) await api("history-sync", { address });
-    const rows = await api("history-list", { address });
+    let rows = await api("history-list", { address });
     if (request !== historyRequest || address !== walletAddress) return;
+    const syncing = syncHistoryIfDue(address);
+    if (syncing) {
+      if (!rows.length) status.textContent = "Checking recent cancellations on Cardano…";
+      const synced = await syncing.then(() => true, () => false);
+      if (synced) rows = await api("history-list", { address });
+      else if (!rows.length) throw new Error("The history is temporarily unavailable. It will retry automatically.");
+    }
+    if (request !== historyRequest || address !== walletAddress) return;
+    status.textContent = rows.length ? "" : "No recent cancellations found.";
+    const snapshot = JSON.stringify({ address, rows });
+    if (snapshot === lastHistorySnapshot) return;
     list.replaceChildren();
-    status.textContent = rows.length ? "" : "No cancellations saved yet. Sync recent cancellations to look for earlier refunds.";
+    lastHistorySnapshot = snapshot;
     for (const entry of rows) {
       const row = document.createElement("article");
       row.className = "authorization portfolio-row";
@@ -728,35 +770,51 @@ async function refreshHistory(sync = false) {
       status.textContent = privateSessionNeedsApproval(error)
         ? "Unlock names and invoices to restore access." : error.message;
     }
-  } finally {
-    if (sync) button.disabled = false;
   }
 }
 
 $("subscription-history").addEventListener("toggle", (event) => {
   if (event.currentTarget.open) void refreshHistory();
 });
-$("subscription-history-sync").addEventListener("click", () => void refreshHistory(true));
+async function refreshVisibleDashboard() {
+  if (document.hidden || !walletAddress || demoView || dialog.open || busy || updatingDashboard) return;
+  updatingDashboard = true;
+  try {
+    if (!providerReady) await refreshProvider();
+    else await refreshPortfolio({ background: true });
+    if ($("subscription-history").open) await refreshHistory();
+  } finally {
+    updatingDashboard = false;
+  }
+}
 
-async function refreshInvoices() {
+setInterval(() => void refreshVisibleDashboard(), 30_000);
+document.addEventListener("visibilitychange", () => void refreshVisibleDashboard());
+
+async function refreshInvoices({ background = false } = {}) {
   const request = ++invoiceRequest;
   const list = $("invoice-list");
   const status = $("invoice-status");
   const receiptButton = $("invoice-link-receipt");
-  receiptButton.hidden = true;
-  list.replaceChildren();
-  $("invoice-search").disabled = true;
-  $("invoice-search-empty").hidden = true;
+  if (!background) {
+    receiptButton.hidden = true;
+    list.replaceChildren();
+    $("invoice-search").disabled = true;
+    $("invoice-search-empty").hidden = true;
+  }
   if (!walletAddress || !labelsConfigured || demoView) return;
   if (!labelSession) {
     status.textContent = checkingPrivateAccess ? "Checking invoice access…" : "Unlock names and invoices to view private invoices.";
     return;
   }
-  status.textContent = "Loading invoices…";
+  if (!background) status.textContent = "Loading invoices…";
   try {
     const invoices = await api("invoice-list", { address: walletAddress });
     if (request !== invoiceRequest) return;
     status.textContent = invoices.length ? "" : "This wallet has no invoices yet.";
+    const snapshot = JSON.stringify({ address: walletAddress, invoices, pending: ownPending() });
+    if (background && snapshot === lastInvoiceSnapshot) return invoices;
+    list.replaceChildren();
     for (const invoice of invoices) {
       const row = document.createElement("article");
       row.className = "authorization portfolio-row";
@@ -832,6 +890,7 @@ async function refreshInvoices() {
     }
     $("invoice-search").disabled = false;
     filterInvoices();
+    lastInvoiceSnapshot = snapshot;
     void api("invoice-link-receipt", { address: walletAddress, preview: true }).then(({ available }) => {
       if (request === invoiceRequest) receiptButton.hidden = !available;
     }).catch(() => {});
@@ -840,6 +899,9 @@ async function refreshInvoices() {
     if (request !== invoiceRequest) return;
     if (privateSessionNeedsApproval(error)) {
       labelSession = undefined;
+      list.replaceChildren();
+      receiptButton.hidden = true;
+      $("invoice-search").disabled = true;
       $("provider-label-sync-status").textContent = "";
       renderDashboardMode();
       status.textContent = "Unlock names and invoices to restore access.";
@@ -853,9 +915,9 @@ function focusInvoice(id) {
   $("invoice-search").value = "";
   filterInvoices();
   const row = $("invoice-list").querySelector('[data-invoice-id="' + CSS.escape(id) + '"]');
-  (row ?? $("invoice-refresh")).scrollIntoView({ block: "nearest" });
+  (row ?? $("invoice-title")).scrollIntoView({ block: "nearest" });
   if (row) row.tabIndex = -1;
-  (row ?? $("invoice-refresh")).focus({ preventScroll: true });
+  (row ?? $("invoice-title")).focus({ preventScroll: true });
 }
 
 function filterInvoices() {
@@ -993,8 +1055,6 @@ function startSubscription() {
 }
 $("portfolio-fund").addEventListener("click", startSubscription);
 $("demo-new-subscription").addEventListener("click", startSubscription);
-$("portfolio-refresh").addEventListener("click", () => void refreshProvider());
-$("invoice-refresh").addEventListener("click", () => void refreshInvoices());
 $("invoice-search").addEventListener("input", filterInvoices);
 $("invoice-link-receipt").addEventListener("click", async (event) => {
   const button = event.currentTarget;
@@ -1045,7 +1105,7 @@ $("return-to-wallet").addEventListener("click", () => {
   demoView = false;
   renderDashboardMode();
   void refreshPortfolio();
-  $("portfolio-refresh").focus();
+  $("portfolio-title").focus();
 });
 
 $("close-preprod").addEventListener("click", () => dialog.close());
@@ -1071,6 +1131,7 @@ function disconnectWallet() {
   ++historyRequest;
   $("subscription-history").open = false;
   $("subscription-history-list").replaceChildren();
+  lastHistorySnapshot = undefined;
   $("subscription-history-status").textContent = "";
   clearBalanceNotifications();
   manage.reset();
@@ -1134,13 +1195,13 @@ function returnToPortfolio(action, result, message) {
   $("portfolio-submission-link").href = link.href;
   submission.hidden = false;
   dialog.close();
-  $("portfolio-refresh").focus();
+  $("portfolio-title").focus();
 }
 
 topUpForm.addEventListener("submit", run(async () => {
   const amountToAdd = amount(new FormData(topUpForm).get("amount"));
   const result = await transact("top-up", { reference: topUpReference, amount: amountToAdd });
-  returnToPortfolio("top-up", result, "Top-up submitted. Refresh to check the updated prepaid balance after confirmation.");
+  returnToPortfolio("top-up", result, "Top-up submitted. The prepaid balance updates when Preprod confirms it.");
   void refreshPortfolio();
 }));
 
@@ -1168,7 +1229,7 @@ invoiceEditForm.addEventListener("submit", run(async () => {
     details: fields.get("details"),
   });
   dialog.close();
-  $("invoice-refresh").focus();
+  $("invoice-title").focus();
   void refreshInvoices();
 }));
 
@@ -1180,7 +1241,7 @@ $("invoice-collect").addEventListener("click", run(async () => {
   catch (error) { button.disabled = false; throw error; }
   returnToPortfolio("invoice-pay", result, result.receiptPending
     ? "Payment submitted. Save the Cardano transaction link because the invoice could not be updated."
-    : "Payment submitted. Refresh invoices after the transaction confirms.");
+    : "Payment submitted. The invoice updates when Preprod confirms payment.");
   void refreshPortfolio();
 }));
 
@@ -1235,8 +1296,8 @@ const submitFunding = run(async (event) => {
   const result = await transact(action, { ...terms, reference: editReference });
   createButton.disabled = true;
   returnToPortfolio(action, result, action === "amend"
-    ? "Changes submitted. Refresh to check confirmation."
-    : "Subscription submitted. Refresh to check confirmation.");
+    ? "Changes submitted. Home updates when Preprod confirms it."
+    : "Subscription submitted. Home updates when Preprod confirms it.");
   if (providerName) await saveProviderName(terms.provider, providerName);
   void refreshPortfolio();
 });
@@ -1260,7 +1321,7 @@ fund.addEventListener("submit", async (event) => {
     try {
       if (nameChanged) await saveProviderName(terms.provider, name);
       dialog.close();
-      $("portfolio-refresh").focus();
+      $("portfolio-title").focus();
       if (nameChanged) void refreshPortfolio();
     } finally {
       createButton.disabled = false;
