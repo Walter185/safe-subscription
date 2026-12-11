@@ -104,6 +104,8 @@ Once the provider's wallet is funded, choose **Collect invoice** and sign the Pr
 
 To verify payment as the customer, connect the wallet that funded the subscription and unlock names and invoices in Lace if prompted. In **Home → Invoices**, refresh the list and look for the invoice marked **Received** and **Paid**. Select **View Cardano receipt** to open the confirmed payment in the Preprod explorer.
 
+The optional **Details** field is available when issuing an invoice. Invoices issued before the field was added display the recorded title without an additional detail.
+
 Shared invoices use the Preprod Settings deployment configured on the server. Subscriptions under a deployment imported only into the browser remain available for direct on-chain management. When collecting an invoice, the API checks that both parties match the current on-chain output.
 
 ## Vercel deployment
@@ -133,6 +135,8 @@ An existing `BLOCKFROST_PREPROD_PROJECT_ID` can be used instead of Koios by leav
 The generated gift-card template passed the full local suite on commit `144aab0`. A targeted Linux run on commit `a771c8f` passed all 18 Aiken tests, the Yaci smoke test, and the Safe Subscription integration test. Two test wallets funded the subscription, collected 10.50 ADA within an 11 ADA cap, rejected an over-cap and duplicate charge, and returned the remaining 39.50 ADA on cancellation.
 
 The hosted v0.1.0 build was checked against the live Koios Preprod endpoint and Supabase. A test payment key completed the Lace-compatible challenge and read its private invoice list. The hosted v0.1.1 build was used to collect the first invoice with two separate Lace wallets. Koios confirmed the 10 tADA payment and the 40 tADA remaining in the subscription.
+
+On hosted **v1.2** in Microsoft Edge, the customer approved private invoice access with a real Lace wallet on Cardano Preprod. After selecting **Disconnect Lace** and reconnecting the same wallet, Home displayed **factura 1** as **Received** and **Paid** for **10 tADA** without another signature request. **View Cardano receipt** pointed to the [confirmed collection transaction](https://preprod.cardanoscan.io/transaction/9f0c2fe436248cf2aa83b74e59baea372f4ac51f191a07ec1a92b93497732aed).
 
 [Local verification evidence and reproduction steps](docs/local-verification.md)
 
