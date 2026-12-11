@@ -78,7 +78,7 @@ This demo keeps its state in browser storage. It checks the recipient, approved 
 
 ## Using Preprod
 
-1. In the hosted app or your local instance, select **Connect Lace** with Cardano Preprod selected in Lace. Fund two distinct test wallets with tADA. The provider needs spendable tADA for fees and collateral when collecting.
+1. In the hosted app or your local instance, select **Connect Lace** with Cardano Preprod selected in Lace. Fund two distinct test wallets with tADA. To fund the new wallet, send it tADA from another Preprod wallet or paste its receiving address into the [official Cardano testnet faucet](https://docs.cardano.org/cardano-testnet/tools/faucet/) and select **Preprod**. Wait until Lace shows the balance.
 2. The connection dialog closes after Lace connects and a first-time notice identifies the shared Settings deployment. **Home** shows the Lace balance, prepaid funds held in your subscriptions, active subscriptions, and relevant invoices. Each subscription shows the approved amount range, billing interval, and last paid period. **Refresh** reloads the displayed data. Reloading the page restores the wallet if Lace still authorizes this site. Use **Disconnect** in the header to end the session.
 3. As the customer, select **New subscription**, enter the provider's Preprod payment address and optionally a name, set the approved range, prepaid balance and billing schedule, and select **Create with Lace**. After submission, the form closes and Home shows the Cardano explorer link. Open **Details** to inspect the terms and the unspent output reference.
 4. Switch to the approved provider's wallet in Lace, then open **Lace connected → Reconnect Lace**. The same subscription now shows **Your role: Provider**. Issue and collect an invoice from Home, or use **Collect / details** to collect directly from the subscription. A successful collection produces a new output reference.
@@ -96,7 +96,9 @@ When connecting Lace, approve the message to unlock private names and invoices. 
 
 Apply the invoice migration after the provider label migration. Sign in with Lace from Home to activate the private dashboard session. As the approved provider, choose **Issue invoice** on an active subscription, enter a description and an amount within the approved range, and submit the invoice for the current period. The customer sees it as **Received** and the provider sees it as **Issued**.
 
-The provider can choose **Collect invoice** and sign the Preprod transaction in Lace. **Submitted** means the transaction has been accepted for submission. Refresh the invoices after confirmation to see **Paid** and the Cardano receipt. The invoice is an off-chain billing record and the Aiken validator still enforces the subscription terms.
+An empty wallet can receive a regular tADA transfer because the sender pays the fee. **Collect invoice** spends from the subscription contract, so the provider's wallet signs the transaction and needs spendable tADA for the fee and an ADA-only output for [collateral](https://developers.cardano.org/docs/learn/core-concepts/fees/#collateral). Cardano only consumes collateral if the transaction fails phase-2 validation.
+
+Once the provider's wallet is funded, choose **Collect invoice** and sign the Preprod transaction in Lace. **Submitted** means the transaction has been accepted for submission. Refresh the invoices after confirmation to see **Paid** and the Cardano receipt. The invoice is an off-chain billing record and the Aiken validator still enforces the subscription terms.
 
 Shared invoices use the Preprod Settings deployment configured on the server. Subscriptions under a deployment imported only into the browser remain available for direct on-chain management. When collecting an invoice, the API checks that both parties match the current on-chain output.
 
