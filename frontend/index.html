@@ -4,10 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Manage recurring payments with provider-specific authorizations and spending caps.">
-    <link rel="stylesheet" href="./styles.css?v=1.6">
+    <link rel="stylesheet" href="./styles.css?v=1.7">
+    <link rel="stylesheet" href="./subscription-cards.css?v=1.7">
     <script defer src="./vendor/sweetalert2.all.min.js"></script>
     <script type="module" src="./app.js"></script>
-    <script type="module" src="./preprod.js?v=1.6"></script>
+    <script type="module" src="./preprod.js?v=1.7"></script>
     <title>Safe Subscription</title>
   </head>
   <body>
@@ -16,6 +17,11 @@
         <a class="brand" href="./" data-home aria-label="Safe Subscription home"><span class="brand-icon" aria-hidden="true"><i></i></span><span>Safe <span class="brand-weight">Subscription</span></span></a>
         <nav class="chain-nav" aria-label="Blockchain"><a href="https://cardano.org/" target="_blank" rel="noopener noreferrer"><span>Built on</span><strong>Cardano</strong></a></nav>
         <div class="header-wallet">
+          <span class="network-tag">Preprod · Testnet</span>
+          <details id="balance-notifications" class="balance-notifications" hidden>
+            <summary aria-label="Balance notifications" title="Balance notifications"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="balance-notification-count" hidden>0</span></summary>
+            <div class="balance-notification-panel"><strong>Notifications</strong><div id="balance-notification-list" aria-live="polite"></div></div>
+          </details>
           <button class="button button-outline" id="header-home" type="button" data-home>Home</button>
           <button class="button button-primary wallet-trigger" id="open-preprod" type="button" hidden>
             <span id="header-wallet-label">Connect Lace</span>
@@ -34,13 +40,27 @@
         <span class="lace-restore-spinner" aria-hidden="true"></span>
         Restaurando conexión con Lace…
       </p>
-      <section class="hero" id="guest-home" aria-labelledby="guest-title" hidden>
+      <section id="guest-home" aria-labelledby="guest-title" hidden>
+      <div class="hero guest-hero">
         <div class="hero-art" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="orbit orbit-three"></span><span class="orbit-dot dot-one"></span><span class="brand-icon hero-mark"><i></i></span></div>
         <div class="hero-body">
-          <h1 id="guest-title" tabindex="-1">Subscriptions you control</h1>
-          <p>Connect Lace to view and manage your subscriptions on Cardano Preprod.</p>
+          <h1 id="guest-title" tabindex="-1">Subscriptions you control.</h1>
+          <p>Secure recurring payments. Approve your provider, set your spending limits and stay in control of your funds.</p>
           <button class="button button-outline" id="guest-demo" type="button">View demo</button>
         </div>
+        </div>
+        <section class="guest-features" aria-labelledby="guest-features-title">
+          <h2 id="guest-features-title">Your funds. Your rules.</h2>
+          <div class="guest-feature-grid">
+            <article class="guest-feature"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z M9 12l2 2 4-4"/></svg><h3>Secure payments</h3><p>Smart contract protection.</p></article>
+            <article class="guest-feature"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6"/></svg><h3>Spending limits</h3><p>You control the maximum charge.</p></article>
+            <article class="guest-feature"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21h4"/></svg><h3>Balance alerts</h3><p>Know when to recharge.</p></article>
+            <article class="guest-feature"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M16 11l2 2 4-4"/></svg><h3>Approved providers</h3><p>Only authorized providers can collect.</p></article>
+            <article class="guest-feature"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6"/></svg><h3>Private invoices</h3><p>Track your payment records.</p></article>
+            <article class="guest-feature"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 8V5H4v14h16v-3 M4 8h17v8h-7v-8 M17 12h1"/></svg><h3>Cancel anytime</h3><p>Recover your unused funds.</p></article>
+          </div>
+          <p class="guest-powered">Powered by Cardano · Aiken · MeshJS · Lace</p>
+        </section>
       </section>
       <section class="wallet-dashboard" id="wallet-dashboard" aria-labelledby="wallet-dashboard-title" hidden>
         <div class="wallet-dashboard-heading">
@@ -127,7 +147,7 @@
           <span class="footer-credit">© 2026 · Developed by <strong>Walter Liendo</strong></span>
         </div>
         <nav class="footer-links" aria-label="Project links">
-          <span class="footer-version" aria-label="Version 1.6">v1.6</span>
+          <span class="footer-version" aria-label="Version 1.7">v1.7</span>
           <a href="https://github.com/Walter185/safe-subscription/blob/main/docs/local-verification.md">Local test results</a>
           <a href="https://github.com/Walter185/safe-subscription">GitHub</a>
         </nav>
@@ -207,6 +227,14 @@
           <label>Details (optional)<textarea name="details" rows="3" maxlength="500" placeholder="e.g. Daily hosting and backups"></textarea></label>
           <label>Invoice amount (tADA)<input name="amount" type="number" min="0.000001" step="0.000001" required></label>
           <button class="button button-primary" type="submit">Issue invoice</button>
+        </form>
+      </section>
+      <section class="wallet-panel" id="preprod-invoice-edit-panel" aria-label="Edit invoice" hidden>
+        <form id="preprod-invoice-edit">
+          <label>Invoice title<input name="description" maxlength="120" required></label>
+          <label>Details (optional)<textarea name="details" rows="3" maxlength="500"></textarea></label>
+          <p class="wallet-meta" id="invoice-edit-amount"></p>
+          <button class="button button-primary" type="submit">Save changes</button>
         </form>
       </section>
       <section class="wallet-panel" id="preprod-invoice-payment-panel" aria-label="Invoice payment" hidden>

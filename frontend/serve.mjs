@@ -8,6 +8,8 @@ const routes = new Map([
   ["/", ["index.html", "text/html"]],
   ["/index.html", ["index.html", "text/html"]],
   ["/styles.css", ["styles.css", "text/css"]],
+  ["/subscription-cards.css", ["subscription-cards.css", "text/css"]],
+  ["/balance-risk.js", ["balance-risk.js", "text/javascript"]],
   ["/app.js", ["app.js", "text/javascript"]],
   ["/address.js", ["address.js", "text/javascript"]],
   ["/balance-alert.js", ["balance-alert.js", "text/javascript"]],

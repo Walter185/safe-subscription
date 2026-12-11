@@ -1,3 +1,4 @@
+import { balanceRisk } from "./balance-risk.js";
 import { isPaymentAddress, toTestnetAddress } from "./address.js";
 import { showBalanceAlert } from "./balance-alert.js";
 
@@ -10,6 +11,7 @@ const link = $("preprod-transaction");
 const manage = $("preprod-manage");
 const fund = $("preprod-fund");
 const invoiceForm = $("preprod-invoice");
+const invoiceEditForm = $("preprod-invoice-edit");
 const topUpForm = $("preprod-top-up");
 const createButton = fund.querySelector('button[type="submit"]');
 const noticeKey = "safe-subscription-preprod-welcome";
@@ -85,12 +87,13 @@ function setView(next) {
     manage: "Subscription details",
     "top-up": "Add prepaid balance",
     invoice: "Issue an invoice",
+    "invoice-edit": "Edit invoice",
     "invoice-payment": "Collect an invoice",
   }[view] ?? (walletOnly ? "Preprod wallet" : "Preprod authorizations");
   $("wallet-intro").hidden = !!view;
   createButton.textContent = editReference ? "Save changes" : "Create with Lace";
   $("edit-balance-note").hidden = !editReference;
-  for (const action of ["fund", "manage", "top-up", "invoice", "invoice-payment"]) {
+  for (const action of ["fund", "manage", "top-up", "invoice", "invoice-edit", "invoice-payment"]) {
     $("preprod-" + action + "-panel").hidden = view !== action;
   }
 }
@@ -114,6 +117,7 @@ function renderWallet() {
   trigger.classList.toggle("button-primary", !wallet);
   renderDeployment();
   renderDashboardMode();
+  $("balance-notifications").hidden = !wallet || demoView;
 }
 
 function rememberWallet(connected) {
@@ -155,6 +159,7 @@ async function connect({ closeOnSuccess = false, newSubscription = false } = {})
   walletAddress = undefined;
   ++portfolioRequest;
   $("portfolio-list").replaceChildren();
+  clearBalanceNotifications();
   renderWallet();
   if (!globalThis.cardano?.lace?.enable) throw new Error("Open this page in a browser with Lace installed and unlocked.");
   const candidate = await globalThis.cardano.lace.enable();
@@ -410,15 +415,43 @@ async function restoreProviderLabels(activeWallet, address) {
   }
 }
 
+function clearBalanceNotifications() {
+  $("balance-notification-list").replaceChildren();
+  $("balance-notification-count").hidden = true;
+  $("balance-notification-count").textContent = "0";
+  $("balance-notifications").open = false;
+}
+function renderBalanceNotifications(alerts) {
+  const list = $("balance-notification-list");
+  list.replaceChildren();
+  const count = $("balance-notification-count");
+  count.textContent = String(alerts.length);
+  count.hidden = !alerts.length;
+  if (!alerts.length) list.textContent = "No active balance alerts.";
+  for (const alert of alerts) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "balance-notification-item " + alert.level;
+    button.textContent = alert.name + " — " + alert.message + " Recharge subscription.";
+    button.addEventListener("click", () => {
+      $("balance-notifications").open = false;
+      alert.recharge();
+    });
+    list.append(button);
+  }
+}
+
 async function refreshPortfolio() {
   const request = ++portfolioRequest;
   const list = $("portfolio-list");
   const message = $("portfolio-status");
   if (!walletAddress || demoView) return;
+  $("balance-notifications").hidden = false;
   $("portfolio-wallet-balance").textContent = "—";
   updatePortfolioMetrics();
   void refreshWalletBalance(request, wallet, walletAddress);
   void refreshInvoices();
+  clearBalanceNotifications();
   list.replaceChildren();
   if (!providerReady) {
     message.textContent = "Preprod is unavailable on this deployment.";
@@ -439,6 +472,7 @@ async function refreshPortfolio() {
       entry.reference.txHash === submission.dataset.txHash)) {
       $("portfolio-submission-status").textContent = "Subscription confirmed on Cardano Preprod.";
     }
+    const alerts = [];
     for (const entry of entries) {
       const row = document.createElement("article");
       row.className = "authorization portfolio-row";
@@ -509,13 +543,23 @@ async function refreshPortfolio() {
       }
       if (customer) {
         if (entry.terms && Date.now() < entry.terms.expiresAt) {
-          action("Add prepaid balance", () => {
+          const recharge = () => {
             topUpReference = entry.reference;
             topUpForm.reset();
             $("top-up-balance").textContent = "Current prepaid balance: " + ada(entry.balance);
             $("top-up-upgrade").hidden = entry.supportsTopUp;
             void openWallet("top-up");
-          });
+          };
+          action("Add prepaid balance", recharge, "button-primary");
+          const risk = balanceRisk(entry);
+          if (risk) {
+            row.classList.add("balance-" + risk.level);
+            const notice = document.createElement("span");
+            notice.className = "balance-risk-label";
+            notice.textContent = risk.message;
+            heading.append(notice);
+            alerts.push({ ...risk, name: title.textContent, recharge });
+          }
         }
         if (entry.terms) action("Edit", () => void openEdit(entry));
         action("Cancel", async () => {
@@ -526,6 +570,7 @@ async function refreshPortfolio() {
       row.append(heading, balance, actions);
       list.append(row);
     }
+    renderBalanceNotifications(alerts);
   } catch (error) {
     if (request === portfolioRequest) message.textContent = error.message;
   }
@@ -592,6 +637,18 @@ async function refreshInvoices() {
         actions.append(receipt);
       }
       if (invoice.role === "Provider" && invoice.status === "Open") {
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "button button-outline";
+        edit.textContent = "Edit invoice";
+        edit.addEventListener("click", () => {
+          invoiceSelection = invoice;
+          invoiceEditForm.elements.description.value = invoice.description;
+          invoiceEditForm.elements.details.value = invoice.details ?? "";
+          $("invoice-edit-amount").textContent = "Invoice amount: " + ada(invoice.amount);
+          void openWallet("invoice-edit");
+        });
+        actions.append(edit);
         const collect = document.createElement("button");
         collect.type = "button";
         collect.className = "button button-outline";
@@ -777,6 +834,7 @@ for (const control of document.querySelectorAll("[data-home]")) {
 for (const button of [$("guest-demo"), $("portfolio-demo")]) {
   button.addEventListener("click", () => {
     demoView = true;
+    $("balance-notifications").hidden = true;
     ++portfolioRequest;
     renderDashboardMode();
     $("page-title").focus();
@@ -809,6 +867,7 @@ function disconnectWallet() {
   demoView = false;
   ++portfolioRequest;
   $("portfolio-list").replaceChildren();
+  clearBalanceNotifications();
   manage.reset();
   link.hidden = true;
   link.removeAttribute("href");
@@ -889,6 +948,19 @@ invoiceForm.addEventListener("submit", run(async () => {
     description: fields.get("description"),
     details: fields.get("details"),
     amount: amount(fields.get("amount")),
+  });
+  dialog.close();
+  $("invoice-refresh").focus();
+  void refreshInvoices();
+}));
+
+invoiceEditForm.addEventListener("submit", run(async () => {
+  const fields = new FormData(invoiceEditForm);
+  await api("invoice-edit", {
+    address: walletAddress,
+    invoiceId: invoiceSelection.id,
+    description: fields.get("description"),
+    details: fields.get("details"),
   });
   dialog.close();
   $("invoice-refresh").focus();

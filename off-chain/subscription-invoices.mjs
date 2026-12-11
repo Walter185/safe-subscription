@@ -84,6 +84,33 @@ export function createSubscriptionInvoices({ request, requireWalletSession, prov
     }));
   }
 
+  async function edit(body, origin) {
+    const owner = requireWalletSession(body, origin);
+    if (typeof body.invoiceId !== "string" || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(body.invoiceId)) {
+      throw new Error("Select a valid invoice.");
+    }
+    const description = typeof body.description === "string" ? body.description.trim() : "";
+    const details = typeof body.details === "string" ? body.details.trim() : "";
+    if (!description || description.length > 120) throw new Error("Enter an invoice title of up to 120 characters.");
+    if (details.length > 500 || (body.details != null && typeof body.details !== "string")) {
+      throw new Error("Enter up to 500 characters of invoice details.");
+    }
+    const response = await request(url({
+      id: "eq." + body.invoiceId,
+      provider_key: "eq." + owner,
+      payment_hash: "is.null",
+      confirmed_at: "is.null",
+      period_ends_at: "gt." + new Date().toISOString(),
+    }), {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ description, details: details || null }),
+    });
+    const [invoice] = await response.json();
+    if (!invoice) throw new Error("Only the approved provider can edit an open invoice.");
+    return { id: invoice.id };
+  }
+
   async function payable(body, origin) {
     const owner = requireWalletSession(body, origin);
     if (typeof body.invoiceId !== "string" || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(body.invoiceId)) {
@@ -104,5 +131,5 @@ export function createSubscriptionInvoices({ request, requireWalletSession, prov
     });
   }
 
-  return { issue, list, payable, recordPayment };
+  return { issue, list, edit, payable, recordPayment };
 }

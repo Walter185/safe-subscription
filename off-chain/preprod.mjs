@@ -213,6 +213,7 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("The wallet request must be a JSON object.");
       if (typeof action === "string" && action.startsWith("labels-")) return runLabels.run(action, body, origin);
       if (action === "invoice-list") return invoices.list(body, origin);
+      if (action === "invoice-edit") return invoices.edit(body, origin);
       if (action === "invoice-issue") {
         const deployment = invoiceDeployment();
         return invoices.issue(body, origin, async (reference) => {
