@@ -168,6 +168,30 @@ export class SubscriptionContract {
     ], { payer: wallet });
   }
 
+  amend(
+    wallet: TxWallet,
+    utxo: UTxO,
+    changes: Pick<SubscriptionTerms, "provider" | "minimum" | "maximum" | "periodLength" | "expiresAt">,
+    nextBalance: number,
+    destination: SubscriptionContract = this,
+  ) {
+    const { terms, balance, lastPaidPeriod } = this.read(utxo);
+    if (!Number.isSafeInteger(nextBalance) || nextBalance < balance) {
+      throw new Error("The prepaid balance cannot be reduced in Edit.");
+    }
+    return this.builder.build([
+      guard.pubKey({ address: terms.customer }),
+      spend.plutus({ utxo, script: this.script, redeemer: { data: mConStr1([]) } }),
+      output({ address: terms.customer, value: { lovelace: BigInt(balance) }, label: "refund" }),
+      output({
+        address: destination.address,
+        value: { lovelace: BigInt(nextBalance) },
+        datum: { type: "inline", data: subscriptionDatum({ ...terms, ...changes }, lastPaidPeriod) },
+        label: "subscription",
+      }),
+    ], { payer: wallet });
+  }
+
   topUp(wallet: TxWallet, utxo: UTxO, amount: number, destination: SubscriptionContract = this) {
     if (!destination.supportsTopUp || (this.supportsTopUp && destination.address !== this.address)) {
       throw new Error("Use the rechargeable contract for the top-up.");

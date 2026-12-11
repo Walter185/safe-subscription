@@ -88,13 +88,26 @@ const admin = process.env.YACI_ADMIN_URL?.trim();
     expect(recharged).toBeDefined();
     expect(contract.read(recharged!)).toEqual({ ...original.read(next!), balance: 45_500_000 });
     await expect(contract.collect(merchant.wallet, recharged!, 10_500_000)).rejects.toThrow("already collected");
-    const cancellation = contract.cancel(customer.wallet, recharged!);
+    const amendment = await contract.amend(
+      customer.wallet, recharged!, { ...contract.read(recharged!).terms, maximum: 12_000_000 }, 46_500_000,
+    );
+    await amendment.sign();
+    await amendment.submit();
+    await waitForTx(provider, amendment.txHash, contract.address);
+    const amended = (await provider.fetchUTxOs(amendment.txHash)).find((utxo) => utxo.output.address === contract.address);
+    expect(amended).toBeDefined();
+    const beforeEdit = contract.read(recharged!);
+    expect(contract.read(amended!)).toEqual({
+      ...beforeEdit, balance: 46_500_000, terms: { ...beforeEdit.terms, maximum: 12_000_000 },
+    });
+    await expect(contract.collect(merchant.wallet, amended!, 10_500_000)).rejects.toThrow("already collected");
+    const cancellation = contract.cancel(customer.wallet, amended!);
     const refund = await cancellation;
     await refund.sign();
     await refund.submit();
     await waitForTx(provider, refund.txHash, customer.address);
     expect((await provider.fetchUTxOs(refund.txHash)).some((utxo) =>
-      utxo.output.address === customer.address && utxo.output.amount.some(({ quantity }) => quantity === "45500000"),
+      utxo.output.address === customer.address && utxo.output.amount.some(({ quantity }) => quantity === "46500000"),
     )).toBe(true);
   }, 600_000);
 });

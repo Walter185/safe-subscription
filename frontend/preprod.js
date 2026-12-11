@@ -89,7 +89,6 @@ function setView(next) {
   }[view] ?? (walletOnly ? "Preprod wallet" : "Preprod authorizations");
   $("wallet-intro").hidden = !!view;
   createButton.textContent = editReference ? "Save changes" : "Create with Lace";
-  fund.elements.balance.readOnly = !!editReference;
   $("edit-balance-note").hidden = !editReference;
   for (const action of ["fund", "manage", "top-up", "invoice", "invoice-payment"]) {
     $("preprod-" + action + "-panel").hidden = view !== action;
@@ -714,7 +713,7 @@ function openEdit(entry) {
   editReference = entry.reference;
   const { terms, balance } = entry;
   const days = terms.periodLength / 86_400_000;
-  const remaining = Math.ceil((terms.expiresAt - Math.max(Date.now(), terms.startsAt)) / terms.periodLength);
+  const periods = Math.ceil((terms.expiresAt - terms.startsAt) / terms.periodLength);
   fund.reset();
   createButton.disabled = false;
   fund.elements.providerName.value = providerLabel(terms);
@@ -722,15 +721,14 @@ function openEdit(entry) {
   fund.elements.minimum.value = terms.minimum / 1_000_000;
   fund.elements.maximum.value = terms.maximum / 1_000_000;
   fund.elements.balance.value = balance / 1_000_000;
-  $("edit-balance-note").textContent = entry.supportsTopUp
-    ? "Use Add prepaid balance on the subscription card to add funds."
-    : "Use Add prepaid balance on the subscription card to move to the rechargeable contract and add funds in one transaction.";
+  fund.elements.balance.min = String(balance / 1_000_000);
+  $("edit-balance-note").textContent = "You can increase the prepaid balance here. Keep enough tADA in Lace to cover the full new balance and fee.";
   fund.elements.interval.value = String(days);
-  fund.elements.periods.value = Math.max(1, remaining);
+  fund.elements.periods.value = Math.max(1, periods);
   originalEditTerms = JSON.stringify(fundTerms(new FormData(fund)));
   return openWallet("fund").then(() => {
     if (dialog.open && view === "fund") {
-      show("You can save a provider name without signing. Changes to on-chain terms require a refund and a replacement subscription.");
+      show("You can save a provider name without signing. Sign once in Lace to change the subscription terms. Keep enough tADA in Lace to cover the prepaid balance and transaction fee.");
     }
   });
 }
@@ -738,6 +736,7 @@ function openEdit(entry) {
 $("open-preprod").addEventListener("click", () => void openWallet(undefined, { connectionOnly: true }));
 function startSubscription() {
   editReference = undefined;
+  fund.elements.balance.min = "0.000001";
   fund.reset();
   createButton.disabled = false;
   if (!wallet) {
@@ -950,27 +949,13 @@ const submitFunding = run(async (event) => {
   if (terms.minimum > terms.maximum || !editReference && terms.balance < terms.maximum) {
     throw new Error("Set a price cap at or above the minimum and cover it with the prepaid balance.");
   }
-  if (editReference) {
-    const answer = await Swal.fire({
-      target: dialog,
-      icon: "warning",
-      title: "Replace this subscription?",
-      text: "Lace will ask you to sign the refund first. After it confirms, sign again to create the replacement with your changes.",
-      confirmButtonText: "Continue to Lace",
-      showCancelButton: true,
-    });
-    if (!answer.isConfirmed) return;
-    await transact("cancel", { reference: editReference });
-    editReference = undefined;
-    fund.elements.balance.value = Math.max(terms.balance, terms.maximum) / 1_000_000;
-    setView("fund");
-    show("Cancellation submitted. Once the refund confirms, sign again to create the replacement.");
-  } else {
-    const result = await transact("fund", terms);
-    createButton.disabled = true;
-    returnToPortfolio("fund", result, "Subscription submitted. Refresh to check confirmation.");
-    if (providerName) await saveProviderName(terms.provider, providerName);
-  }
+  const action = editReference ? "amend" : "fund";
+  const result = await transact(action, { ...terms, reference: editReference });
+  createButton.disabled = true;
+  returnToPortfolio(action, result, action === "amend"
+    ? "Changes submitted. Refresh to check confirmation."
+    : "Subscription submitted. Refresh to check confirmation.");
+  if (providerName) await saveProviderName(terms.provider, providerName);
   void refreshPortfolio();
 });
 

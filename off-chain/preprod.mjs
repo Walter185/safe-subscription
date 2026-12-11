@@ -148,8 +148,9 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
         ]);
         const former = legacy.read(previous);
         const migrated = instance.read(current);
-        if (migrated.balance > former.balance && migrated.lastPaidPeriod === former.lastPaidPeriod
-          && JSON.stringify(migrated.terms) === JSON.stringify(former.terms)) {
+        if (migrated.balance >= former.balance && migrated.lastPaidPeriod === former.lastPaidPeriod
+          && migrated.terms.customer === former.terms.customer
+          && migrated.terms.startsAt === former.terms.startsAt) {
           return { txHash: original.txHash, outputIndex: original.outputIndex };
         }
         return reference;
@@ -261,16 +262,16 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
         return entries.flat().sort((left, right) => right.terms.startsAt - left.terms.startsAt);
       }
 
-      if (!["setup", "fund", "collect", "cancel", "top-up"].includes(action)) throw new Error("Unknown Preprod action.");
+      if (!["setup", "fund", "collect", "cancel", "top-up", "amend"].includes(action)) throw new Error("Unknown Preprod action.");
       const days = Number(body.interval);
       const periods = Number(body.periods);
-      if (action === "fund") {
+      if (action === "fund" || action === "amend") {
         if (![1, 7, 30, 90].includes(days) || !Number.isInteger(periods) || periods < 1 || periods > 120) {
           throw new Error("Choose a supported interval and between 1 and 120 periods.");
         }
-        if (!positiveAmount(body.minimum) || !positiveAmount(body.maximum) || !positiveAmount(body.balance)
-          || body.minimum > body.maximum || body.maximum > body.balance) {
-          throw new Error("Set a positive minimum and cap, and cover the cap with the prepaid balance.");
+        if (!positiveAmount(body.minimum) || !positiveAmount(body.maximum)
+          || body.minimum > body.maximum || (action === "fund" && (!positiveAmount(body.balance) || body.maximum > body.balance))) {
+          throw new Error("Set a positive minimum and a cap at or above it. Funding also requires covering the cap.");
         }
         subscriptionPaymentKey(body.provider);
       }
@@ -306,7 +307,11 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
       }
       const built = action === "collect" ? await instance.collect(wallet, utxo, body.amount)
         : action === "top-up" ? await instance.topUp(wallet, utxo, body.amount, contract(body.deployment))
-          : await instance.cancel(wallet, utxo);
+          : action === "amend" ? await instance.amend(wallet, utxo, {
+            provider: body.provider, minimum: body.minimum, maximum: body.maximum,
+            periodLength: days * day, expiresAt: terms.startsAt + days * day * periods,
+          }, body.balance, contract(body.deployment))
+            : await instance.cancel(wallet, utxo);
       const output = built.outputs.find((candidate) => candidate.label === "subscription");
       if (action !== "cancel" && !output) throw new Error("The transaction has no continuing subscription output.");
       return stage(built, { outputIndex: output?.outputIndex ?? null, scriptAddress: output?.address ?? instance.address });
