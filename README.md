@@ -128,7 +128,7 @@ An existing `BLOCKFROST_PREPROD_PROJECT_ID` can be used instead of Koios by leav
 
 The generated gift-card template passed the full local suite on commit `144aab0`. A targeted Linux run on commit `a771c8f` passed all 18 Aiken tests, the Yaci smoke test, and the Safe Subscription integration test. Two test wallets funded the subscription, collected 10.50 ADA within an 11 ADA cap, rejected an over-cap and duplicate charge, and returned the remaining 39.50 ADA on cancellation.
 
-The hosted v0.1.0 build was checked against the live Koios Preprod endpoint and Supabase. A test payment key completed the Lace-compatible challenge and read its private invoice list. The Preprod funding and cancellation below are confirmed. The first invoice collection with the two real test wallets remains pending.
+The hosted v0.1.0 build was checked against the live Koios Preprod endpoint and Supabase. A test payment key completed the Lace-compatible challenge and read its private invoice list. The hosted v0.1.1 build was used to collect the first invoice with two separate Lace wallets. Koios confirmed the 10 tADA payment and the 40 tADA remaining in the subscription.
 
 [Local verification evidence and reproduction steps](docs/local-verification.md)
 
@@ -141,6 +141,7 @@ The hosted v0.1.0 build was checked against the live Koios Preprod endpoint and 
 | Frontend command and env template | `just frontend`; see the root [`.env.example`](.env.example) |
 | Confirmed subscription funding | [20 tADA in Preprod block 5513624](https://preprod.cardanoscan.io/transaction/4c6ba020abcc50204744c32624c1840e263d14e061c2ef0f83536c7c161ba5d4), output index `0`. The approved daily charge is 10–11 tADA. |
 | Confirmed cancellation and refund | [20 tADA returned to the customer in Preprod block 5513946](https://preprod.cardanoscan.io/transaction/870a1d4ecf15837e1c369aac08197c675cb4e9b7a356cb3f84f54a5facc186bc), refund output index `0`. |
+| Confirmed invoice collection | [10 tADA paid to the provider in Preprod block 5514754](https://preprod.cardanoscan.io/transaction/9f0c2fe436248cf2aa83b74e59baea372f4ac51f191a07ec1a92b93497732aed), payment output index `0`. The charge spent the [50 tADA subscription funding output](https://preprod.cardanoscan.io/transaction/25f0683d91a94008aee871fa441d51532f17e48fa355014413afd6ecd2241f72) and left 40 tADA in continuation output index `1`. |
 
 The shared deployment below loads by default. Use it in **Advanced → Import** when no deployment is selected or as the JSON value of `SAFE_SUBSCRIPTION_SETTINGS_DEPLOYMENT` to pin it explicitly:
 
