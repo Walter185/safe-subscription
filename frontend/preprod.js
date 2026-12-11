@@ -33,6 +33,7 @@ let walletOnly = true;
 let continueToSubscription = false;
 let busy = false;
 let editReference;
+let originalEditTerms;
 let invoiceSelection;
 let topUpReference;
 let invoiceRequest = 0;
@@ -87,7 +88,7 @@ function setView(next) {
     "invoice-payment": "Collect an invoice",
   }[view] ?? (walletOnly ? "Preprod wallet" : "Preprod authorizations");
   $("wallet-intro").hidden = !!view;
-  createButton.textContent = editReference ? "Cancel current subscription" : "Create with Lace";
+  createButton.textContent = editReference ? "Save changes" : "Create with Lace";
   for (const action of ["fund", "manage", "top-up", "invoice", "invoice-payment"]) {
     $("preprod-" + action + "-panel").hidden = view !== action;
   }
@@ -524,7 +525,7 @@ async function refreshInvoices() {
   const list = $("invoice-list");
   const status = $("invoice-status");
   list.replaceChildren();
-  $("invoice-search").hidden = true;
+  $("invoice-search").disabled = true;
   $("invoice-search-empty").hidden = true;
   if (!walletAddress || !labelsConfigured || demoView) return;
   if (!labelSession) {
@@ -595,7 +596,7 @@ async function refreshInvoices() {
       if (actions.childElementCount) row.append(actions);
       list.append(row);
     }
-    $("invoice-search").hidden = !invoices.length;
+    $("invoice-search").disabled = false;
     filterInvoices();
   } catch (error) {
     if (request !== invoiceRequest) return;
@@ -711,9 +712,10 @@ function openEdit(entry) {
   fund.elements.balance.value = Math.max(balance, terms.maximum) / 1_000_000;
   fund.elements.interval.value = String(days);
   fund.elements.periods.value = Math.max(1, remaining);
+  originalEditTerms = JSON.stringify(fundTerms(new FormData(fund)));
   return openWallet("fund").then(() => {
     if (dialog.open && view === "fund") {
-      show("Editing takes two signatures. Cancel the current subscription to recover its balance, then create the replacement.");
+      show("You can save a provider name without signing. Changes to on-chain terms require a refund and a replacement subscription.");
     }
   });
 }
@@ -902,21 +904,61 @@ function renderSubscriptionTerms({ terms, lastPaidPeriod, balance }) {
     + (lastPaidPeriod < 0 ? " · No period charged yet." : " · Last collected period: " + (lastPaidPeriod + 1) + ".");
 }
 
+function fundTerms(fields) {
+  const provider = fields.get("provider").trim();
+  if (!isPaymentAddress(provider)) throw new Error("Enter a valid provider testnet payment address.");
+  return {
+    provider,
+    minimum: amount(fields.get("minimum")), maximum: amount(fields.get("maximum")),
+    balance: amount(fields.get("balance")), interval: Number(fields.get("interval")), periods: Number(fields.get("periods")),
+  };
+}
+
+async function saveProviderName(provider, name) {
+  syncedProviderLabels.set(provider, name);
+  try {
+    localStorage.setItem(providerLabelKey(walletAddress, provider), name);
+  } catch {
+    // The name remains available in the current dashboard.
+  }
+  if (labelSession) {
+    try {
+      await api("labels-save", { address: walletAddress, provider, label: name });
+    } catch {
+      $("provider-label-sync-status").textContent = "The provider name could not be stored online.";
+    }
+  }
+}
+
 fund.addEventListener("submit", run(async (event) => {
   requireDeployment();
   const fields = new FormData(event.currentTarget);
   const providerName = fields.get("providerName").trim();
-  const provider = fields.get("provider").trim();
-  if (!isPaymentAddress(provider)) throw new Error("Enter a valid provider testnet payment address.");
-  const terms = {
-    provider,
-    minimum: amount(fields.get("minimum")), maximum: amount(fields.get("maximum")),
-    balance: amount(fields.get("balance")), interval: fields.get("interval"), periods: fields.get("periods"),
-  };
+  const terms = fundTerms(fields);
+  if (editReference && JSON.stringify(terms) === originalEditTerms) {
+    if (!providerName || providerName === providerLabel({ customer: walletAddress, provider: terms.provider })) {
+      show("Enter a new provider name or change the subscription terms.");
+      return;
+    }
+    await saveProviderName(terms.provider, providerName);
+    dialog.close();
+    $("portfolio-refresh").focus();
+    void refreshPortfolio();
+    return;
+  }
   if (terms.minimum > terms.maximum || terms.balance < terms.maximum) {
     throw new Error("Set a price cap at or above the minimum and cover it with the prepaid balance.");
   }
   if (editReference) {
+    const answer = await Swal.fire({
+      target: dialog,
+      icon: "warning",
+      title: "Replace this subscription?",
+      text: "Lace will ask you to sign the refund first. After it confirms, sign again to create the replacement with your changes.",
+      confirmButtonText: "Continue to Lace",
+      showCancelButton: true,
+    });
+    if (!answer.isConfirmed) return;
     await transact("cancel", { reference: editReference });
     editReference = undefined;
     setView("fund");
@@ -925,20 +967,7 @@ fund.addEventListener("submit", run(async (event) => {
     const result = await transact("fund", terms);
     createButton.disabled = true;
     returnToPortfolio("fund", result, "Subscription submitted. Refresh to check confirmation.");
-    if (providerName) {
-      try {
-        localStorage.setItem(providerLabelKey(walletAddress, provider), providerName);
-      } catch {
-        // The confirmed subscription can still be identified by its address.
-      }
-      if (labelSession) {
-        try {
-          await api("labels-save", { address: walletAddress, provider, label: providerName });
-        } catch {
-          $("provider-label-sync-status").textContent = "The new name was saved locally. It could not be stored online.";
-        }
-      }
-    }
+    if (providerName) await saveProviderName(terms.provider, providerName);
   }
   void refreshPortfolio();
 }));
