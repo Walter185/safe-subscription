@@ -23,6 +23,7 @@ let sharedDeployment;
 let providerReady = false;
 let labelsConfigured = false;
 let labelSession;
+let checkingPrivateAccess = false;
 let view;
 let demoView = false;
 let portfolioRequest = 0;
@@ -158,16 +159,24 @@ async function connect({ closeOnSuccess = false, newSubscription = false, reques
   walletAddress = address;
   demoView = false;
   rememberWallet(true);
+  checkingPrivateAccess = true;
   renderWallet();
+  try {
+    await refreshProvider();
+    const needsApproval = await restoreProviderLabels(candidate, address);
+    if (requestPrivateAccess && needsApproval && wallet === candidate) {
+      show("Approve the Lace message to access your private invoices.");
+      await unlockPrivateDashboard();
+    }
+  } finally {
+    checkingPrivateAccess = false;
+    renderDashboardMode();
+    if (!labelSession && wallet === candidate) void refreshInvoices();
+  }
   const closed = closeOnSuccess && dialog.open;
   if (closed) {
     dialog.close();
     $("open-preprod").focus();
-  }
-  await refreshProvider();
-  await restoreProviderLabels(candidate, address);
-  if (requestPrivateAccess && labelsConfigured && !labelSession && wallet === candidate) {
-    await unlockPrivateDashboard();
   }
   if (closed) {
     void (async () => {
@@ -301,7 +310,7 @@ function renderDashboardMode() {
   $("return-to-wallet").hidden = !walletAddress || !demoView;
   $("portfolio-address").textContent = walletAddress ? $("lace-address").textContent : "";
   $("portfolio-address").title = walletAddress ?? "";
-  $("sync-provider-labels").hidden = !walletAddress || !labelsConfigured || !!labelSession;
+  $("sync-provider-labels").hidden = !walletAddress || !labelsConfigured || checkingPrivateAccess || !!labelSession;
   $("invoice-portfolio").hidden = !labelsConfigured;
   $("provider-name-note").textContent = labelSession
     ? "Synced privately for this wallet across browsers."
@@ -341,9 +350,14 @@ async function unlockPrivateDashboard() {
   $("provider-label-sync-status").textContent = "Approve the Lace message to unlock provider names and invoices.";
   try {
     await syncProviderLabels();
-  } catch {
-    $("provider-label-sync-status").textContent = "Lace is connected. Unlock names and invoices when you are ready.";
+  } catch (error) {
+    const message = error?.message || error?.info || "Lace did not approve access to invoices.";
+    $("provider-label-sync-status").textContent = message;
   }
+}
+
+function privateSessionNeedsApproval(error) {
+  return /sign in with lace|session.*expired|session belongs to a different|invalid wallet session/i.test(error?.message ?? "");
 }
 
 async function restoreProviderLabels(activeWallet, address) {
@@ -356,8 +370,10 @@ async function restoreProviderLabels(activeWallet, address) {
     renderDashboardMode();
     $("provider-label-sync-status").textContent = "Provider names synced.";
     void refreshPortfolio();
-  } catch {
-    // An expired sync session does not affect the Lace connection.
+  } catch (error) {
+    if (wallet !== activeWallet) return;
+    if (privateSessionNeedsApproval(error)) return true;
+    $("provider-label-sync-status").textContent = "Private data is temporarily unavailable. Refresh to try again.";
   }
 }
 
@@ -480,7 +496,7 @@ async function refreshInvoices() {
   list.replaceChildren();
   if (!walletAddress || !labelsConfigured || demoView) return;
   if (!labelSession) {
-    status.textContent = "Sign in with Lace to see invoices issued or received by this wallet.";
+    status.textContent = checkingPrivateAccess ? "Checking invoice access…" : "Unlock names and invoices to view private invoices.";
     return;
   }
   status.textContent = "Loading invoices…";
@@ -548,7 +564,7 @@ async function refreshInvoices() {
     }
   } catch (error) {
     if (request !== invoiceRequest) return;
-    if (/sign in with lace|session.*expired|session belongs to a different/i.test(error.message)) {
+    if (privateSessionNeedsApproval(error)) {
       labelSession = undefined;
       $("provider-label-sync-status").textContent = "";
       renderDashboardMode();
@@ -876,9 +892,7 @@ fund.addEventListener("submit", run(async (event) => {
         try {
           await api("labels-save", { address: walletAddress, provider, label: providerName });
         } catch {
-          labelSession = undefined;
-          renderDashboardMode();
-          $("provider-label-sync-status").textContent = "The new name was saved locally. Sync again to store it online.";
+          $("provider-label-sync-status").textContent = "The new name was saved locally. It could not be stored online.";
         }
       }
     }
