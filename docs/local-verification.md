@@ -29,6 +29,8 @@ The off-chain integration phase was scoped to [the subscription test](../off-cha
 
 ## Reproduce
 
+The full suite was rerun at commit `6178782` on Linux with Yaci DevKit 0.12.0 and Cardano Node 10.6.2. Both commands below passed. The run included 18 Aiken checks, the devnet smoke test, and 11 TypeScript tests with the GiftCard and Safe Subscription integration scenarios enabled. Run the integration scenarios sequentially because they share the devnet faucet.
+
 From the repository root on Linux with Node.js, Aiken, Just, and Yaci DevKit available, run:
 
 ```bash
