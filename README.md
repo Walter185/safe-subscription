@@ -98,7 +98,7 @@ Apply the invoice migration after the provider label migration. Sign in with Lac
 
 An empty wallet can receive a regular tADA transfer because the sender pays the fee. **Collect invoice** spends from the subscription contract, so the provider's wallet signs the transaction and needs spendable tADA for the fee and an ADA-only output for [collateral](https://developers.cardano.org/docs/learn/core-concepts/fees/#collateral). Cardano only consumes collateral if the transaction fails phase-2 validation.
 
-Once the provider's wallet is funded, choose **Collect invoice** and sign the Preprod transaction in Lace. **Submitted** means the transaction has been accepted for submission. Refresh the invoices after confirmation to see **Paid** and the Cardano receipt. The invoice is an off-chain billing record and the Aiken validator still enforces the subscription terms.
+Once the provider's wallet is funded, choose **Collect invoice** and sign the Preprod transaction in Lace. When the transaction is submitted, the dialog closes and Home shows the explorer link. Refresh the invoices after confirmation to see **Paid** and the Cardano receipt. The invoice is an off-chain billing record and the Aiken validator still enforces the subscription terms.
 
 Shared invoices use the Preprod Settings deployment configured on the server. Subscriptions under a deployment imported only into the browser remain available for direct on-chain management. When collecting an invoice, the API checks that both parties match the current on-chain output.
 

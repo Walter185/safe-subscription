@@ -793,7 +793,7 @@ invoiceForm.addEventListener("submit", run(async () => {
 $("invoice-collect").addEventListener("click", run(async () => {
   const result = await transact("invoice-pay", { address: walletAddress, invoiceId: invoiceSelection.id });
   $("invoice-collect").disabled = true;
-  show(result.receiptPending
+  returnToPortfolio("invoice-pay", result, result.receiptPending
     ? "Payment submitted. Save the Cardano transaction link because the invoice could not be updated."
     : "Payment submitted. Refresh invoices after the transaction confirms.");
   void refreshPortfolio();
