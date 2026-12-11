@@ -168,17 +168,23 @@ export class SubscriptionContract {
     ], { payer: wallet });
   }
 
-  topUp(wallet: TxWallet, utxo: UTxO, amount: number) {
-    if (!this.supportsTopUp) throw new Error("This subscription uses the original contract and cannot be topped up.");
+  topUp(wallet: TxWallet, utxo: UTxO, amount: number, destination: SubscriptionContract = this) {
+    if (!destination.supportsTopUp || (this.supportsTopUp && destination.address !== this.address)) {
+      throw new Error("Use the rechargeable contract for the top-up.");
+    }
     const { terms, lastPaidPeriod, balance } = this.read(utxo);
     if (!Number.isSafeInteger(amount) || amount <= 0 || !Number.isSafeInteger(balance + amount)) {
       throw new Error("Enter a valid positive top-up amount.");
     }
+    const legacyRefund = this.supportsTopUp ? [] : [
+      output({ address: terms.customer, value: { lovelace: BigInt(balance) }, label: "refund" }),
+    ];
     return this.builder.build([
       guard.pubKey({ address: terms.customer }),
-      spend.plutus({ utxo, script: this.script, redeemer: { data: mConStr2([amount]) } }),
+      spend.plutus({ utxo, script: this.script, redeemer: { data: this.supportsTopUp ? mConStr2([amount]) : mConStr1([]) } }),
+      ...legacyRefund,
       output({
-        address: this.address,
+        address: destination.address,
         value: { lovelace: BigInt(balance + amount) },
         datum: { type: "inline", data: subscriptionDatum(terms, lastPaidPeriod) },
         label: "subscription",

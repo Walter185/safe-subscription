@@ -37,8 +37,9 @@ const admin = process.env.YACI_ADMIN_URL?.trim();
     await built.submit();
     await waitForTx(provider, built.txHash);
     const contract = new SubscriptionContract({ provider, network, settings: settingsRefFor(deployment, 0) });
+    const original = new SubscriptionContract({ provider, network, settings: settingsRefFor(deployment, 0), legacy: true });
     const now = await chainTime(provider);
-    const funding = await contract.fund(customer.wallet, {
+    const funding = await original.fund(customer.wallet, {
       customer: customer.address,
       provider: merchant.address,
       minimum: 10_000_000,
@@ -49,32 +50,43 @@ const admin = process.env.YACI_ADMIN_URL?.trim();
     }, 50_000_000);
     await funding.sign();
     await funding.submit();
-    await waitForTx(provider, funding.txHash, contract.address);
-    const initial = (await provider.fetchUTxOs(funding.txHash)).find((utxo) => utxo.output.address === contract.address);
+    await waitForTx(provider, funding.txHash, original.address);
+    const initial = (await provider.fetchUTxOs(funding.txHash)).find((utxo) => utxo.output.address === original.address);
     expect(initial).toBeDefined();
-    expect(await contract.portfolio(customer.address)).toMatchObject([{ role: "Customer", balance: 50_000_000 }]);
-    expect(await contract.portfolio(merchant.address)).toMatchObject([{ role: "Provider", balance: 50_000_000 }]);
+    expect(await original.portfolio(customer.address)).toMatchObject([{ role: "Customer", balance: 50_000_000 }]);
+    expect(await original.portfolio(merchant.address)).toMatchObject([{ role: "Provider", balance: 50_000_000 }]);
     const unrelated = new MeshWallet({
       networkId: 0,
       key: { type: "mnemonic", words: MeshWallet.brew() as string[] },
     });
     await unrelated.init();
-    expect(await contract.portfolio(await unrelated.getChangeAddress())).toEqual([]);
-    await expect(contract.collect(merchant.wallet, initial!, 11_500_000)).rejects.toThrow("price range");
-    const collection = await contract.collect(merchant.wallet, initial!, 10_500_000);
+    expect(await original.portfolio(await unrelated.getChangeAddress())).toEqual([]);
+    await expect(original.collect(merchant.wallet, initial!, 11_500_000)).rejects.toThrow("price range");
+    const collection = await original.collect(merchant.wallet, initial!, 10_500_000);
     await collection.sign();
     await collection.submit();
-    await waitForTx(provider, collection.txHash, contract.address);
-    const next = (await provider.fetchUTxOs(collection.txHash)).find((utxo) => utxo.output.address === contract.address);
+    await waitForTx(provider, collection.txHash, original.address);
+    const next = (await provider.fetchUTxOs(collection.txHash)).find((utxo) => utxo.output.address === original.address);
     expect(next).toBeDefined();
-    expect(contract.read(next!)).toMatchObject({ balance: 39_500_000, lastPaidPeriod: 0 });
-    const recharge = await contract.topUp(customer.wallet, next!, 5_000_000);
+    expect(original.read(next!)).toMatchObject({ balance: 39_500_000, lastPaidPeriod: 0 });
+    const migration = await original.topUp(customer.wallet, next!, 5_000_000, contract);
+    await migration.sign();
+    await migration.submit();
+    await waitForTx(provider, migration.txHash, contract.address);
+    const migrationOutputs = await provider.fetchUTxOs(migration.txHash);
+    const migrated = migrationOutputs.find((utxo) => utxo.output.address === contract.address);
+    expect(migrated).toBeDefined();
+    expect(migrationOutputs.some((utxo) => utxo.output.address === customer.address
+      && utxo.output.amount.some(({ quantity }) => quantity === "39500000"))).toBe(true);
+    expect(await original.portfolio(customer.address)).toEqual([]);
+    expect(contract.read(migrated!)).toEqual({ ...original.read(next!), balance: 44_500_000 });
+    const recharge = await contract.topUp(customer.wallet, migrated!, 1_000_000);
     await recharge.sign();
     await recharge.submit();
     await waitForTx(provider, recharge.txHash, contract.address);
     const recharged = (await provider.fetchUTxOs(recharge.txHash)).find((utxo) => utxo.output.address === contract.address);
     expect(recharged).toBeDefined();
-    expect(contract.read(recharged!)).toEqual({ ...contract.read(next!), balance: 44_500_000 });
+    expect(contract.read(recharged!)).toEqual({ ...original.read(next!), balance: 45_500_000 });
     await expect(contract.collect(merchant.wallet, recharged!, 10_500_000)).rejects.toThrow("already collected");
     const cancellation = contract.cancel(customer.wallet, recharged!);
     const refund = await cancellation;
@@ -82,7 +94,7 @@ const admin = process.env.YACI_ADMIN_URL?.trim();
     await refund.submit();
     await waitForTx(provider, refund.txHash, customer.address);
     expect((await provider.fetchUTxOs(refund.txHash)).some((utxo) =>
-      utxo.output.address === customer.address && utxo.output.amount.some(({ quantity }) => quantity === "44500000"),
+      utxo.output.address === customer.address && utxo.output.amount.some(({ quantity }) => quantity === "45500000"),
     )).toBe(true);
   }, 600_000);
 });

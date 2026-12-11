@@ -345,7 +345,19 @@ async function syncProviderLabels() {
   const changeAddress = await signingWallet.getChangeAddress();
   if (toTestnetAddress(changeAddress) !== address) throw new Error("The Lace account changed. Reconnect it first.");
   const challenge = await api("labels-challenge", { address });
-  const proof = await signingWallet.signData(changeAddress, challenge.message);
+  if (wallet !== signingWallet) return;
+  let timeout;
+  let proof;
+  try {
+    proof = await Promise.race([
+      signingWallet.signData(changeAddress, challenge.message),
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error("Lace did not respond. Dismiss its message before retrying.")), 45_000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
   if (wallet !== signingWallet) return;
   await api("labels-session", { challenge: challenge.challenge, proof });
   const records = await api("labels-list", { address });
@@ -497,11 +509,12 @@ async function refreshPortfolio() {
         });
       }
       if (customer) {
-        if (entry.supportsTopUp && Date.now() < entry.terms.expiresAt) {
+        if (entry.terms && Date.now() < entry.terms.expiresAt) {
           action("Add prepaid balance", () => {
             topUpReference = entry.reference;
             topUpForm.reset();
             $("top-up-balance").textContent = "Current prepaid balance: " + ada(entry.balance);
+            $("top-up-upgrade").hidden = entry.supportsTopUp;
             void openWallet("top-up");
           });
         }
@@ -711,7 +724,7 @@ function openEdit(entry) {
   fund.elements.balance.value = balance / 1_000_000;
   $("edit-balance-note").textContent = entry.supportsTopUp
     ? "Use Add prepaid balance on the subscription card to add funds."
-    : "This subscription uses the original contract, which cannot accept a top-up.";
+    : "Use Add prepaid balance on the subscription card to move to the rechargeable contract and add funds in one transaction.";
   fund.elements.interval.value = String(days);
   fund.elements.periods.value = Math.max(1, remaining);
   originalEditTerms = JSON.stringify(fundTerms(new FormData(fund)));
@@ -741,14 +754,12 @@ $("portfolio-refresh").addEventListener("click", () => void refreshProvider());
 $("invoice-refresh").addEventListener("click", () => void refreshInvoices());
 $("invoice-search").addEventListener("input", filterInvoices);
 $("sync-provider-labels").addEventListener("click", async (event) => {
-  if (busy) return;
-  busy = true;
   const button = event.currentTarget;
+  if (busy || button.disabled) return;
   button.disabled = true;
   try {
     await unlockPrivateDashboard();
   } finally {
-    busy = false;
     button.disabled = false;
   }
 });

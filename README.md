@@ -110,7 +110,7 @@ The provider enters the title and details through **Issue invoice**. The custome
 
 ### Adding prepaid balance
 
-Subscription cards show the current prepaid balance and available actions. As the customer, select **Add prepaid balance** on a rechargeable subscription, enter the amount to add, and sign once in Lace. Refresh after confirmation to see the updated balance. The provider, price range, billing schedule, and last paid period are preserved. The original contract continues to support collecting and cancellation for existing subscriptions. New subscriptions use the rechargeable contract.
+Subscription cards show the current prepaid balance and available actions. As the customer, select **Add prepaid balance**, enter the amount to add, and sign once in Lace. Refresh after confirmation to see the updated balance. The provider, price range, billing schedule, and last paid period are preserved. The first top-up on an original subscription moves it to the rechargeable contract in the same transaction. The original prepaid balance is refunded to the wallet, which needs enough available tADA to fund the full new balance and cover the fee. New subscriptions start on the rechargeable contract.
 
 Shared invoices use the Preprod Settings deployment configured on the server. Subscriptions under a deployment imported only into the browser remain available for direct on-chain management. When collecting an invoice, the API checks that both parties match the current on-chain output.
 

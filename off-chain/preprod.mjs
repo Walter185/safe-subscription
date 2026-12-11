@@ -125,8 +125,9 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
     return { instance, utxo };
   }
 
-  async function subscriptionRoot(instance, reference) {
+  async function subscriptionRoot(instance, reference, deployment) {
     if (!instance.supportsTopUp) return reference;
+    const legacy = contract(deployment, true);
     for (let step = 0; step < 256; step++) {
       const inputs = provider instanceof KoiosPreprodProvider
         ? await provider.subscriptionInputs(reference.txHash)
@@ -138,7 +139,21 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
             outputIndex: input.input?.outputIndex ?? input.output_index,
           }));
       const parent = inputs.find((input) => input.address === instance.address);
-      if (!parent) return reference;
+      if (!parent) {
+        const original = inputs.find((input) => input.address === legacy.address);
+        if (!original) return reference;
+        const [[previous], [current]] = await Promise.all([
+          provider.fetchUTxOs(original.txHash, original.outputIndex),
+          provider.fetchUTxOs(reference.txHash, reference.outputIndex),
+        ]);
+        const former = legacy.read(previous);
+        const migrated = instance.read(current);
+        if (migrated.balance > former.balance && migrated.lastPaidPeriod === former.lastPaidPeriod
+          && JSON.stringify(migrated.terms) === JSON.stringify(former.terms)) {
+          return { txHash: original.txHash, outputIndex: original.outputIndex };
+        }
+        return reference;
+      }
       if (!hex(parent.txHash, 64) || !validIndex(parent.outputIndex)) {
         throw new Error("Preprod returned an invalid subscription history.");
       }
@@ -159,7 +174,7 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
         if (subscriptionPaymentKey(entry.terms.provider) !== invoice.provider_key
           || subscriptionPaymentKey(entry.terms.customer) !== invoice.customer_key
           || entry.lastPaidPeriod >= invoice.billing_period) continue;
-        const root = await subscriptionRoot(instance, entry.reference);
+        const root = await subscriptionRoot(instance, entry.reference, deployment);
         if (root.txHash === reference.txHash && root.outputIndex === reference.outputIndex) {
           return findOutput(deployment, entry.reference);
         }
@@ -198,9 +213,10 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
       if (typeof action === "string" && action.startsWith("labels-")) return runLabels.run(action, body, origin);
       if (action === "invoice-list") return invoices.list(body, origin);
       if (action === "invoice-issue") {
+        const deployment = invoiceDeployment();
         return invoices.issue(body, origin, async (reference) => {
-          const { instance, utxo } = await findOutput(invoiceDeployment(), reference);
-          return { ...instance.read(utxo), root: await subscriptionRoot(instance, reference) };
+          const { instance, utxo } = await findOutput(deployment, reference);
+          return { ...instance.read(utxo), root: await subscriptionRoot(instance, reference, deployment) };
         });
       }
       if (action === "invoice-pay") {
@@ -289,11 +305,11 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
         throw new Error(action === "collect" ? "Connect the approved provider in Lace." : "Connect the subscription customer in Lace.");
       }
       const built = action === "collect" ? await instance.collect(wallet, utxo, body.amount)
-        : action === "top-up" ? await instance.topUp(wallet, utxo, body.amount)
+        : action === "top-up" ? await instance.topUp(wallet, utxo, body.amount, contract(body.deployment))
           : await instance.cancel(wallet, utxo);
       const output = built.outputs.find((candidate) => candidate.label === "subscription");
       if (action !== "cancel" && !output) throw new Error("The transaction has no continuing subscription output.");
-      return stage(built, { outputIndex: output?.outputIndex ?? null, scriptAddress: instance.address });
+      return stage(built, { outputIndex: output?.outputIndex ?? null, scriptAddress: output?.address ?? instance.address });
     },
   };
 }

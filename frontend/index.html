@@ -67,12 +67,12 @@
             <p class="wallet-message" id="portfolio-submission-status" role="status"></p>
             <a class="transaction-link" id="portfolio-submission-link" target="_blank" rel="noopener noreferrer">View transaction in Preprod explorer</a>
           </div>
-          <button class="button button-outline" id="sync-provider-labels" type="button" hidden>Unlock names and invoices</button>
-          <p class="wallet-message" id="provider-label-sync-status" role="status"></p>
           <div id="portfolio-list" class="authorization-list subscription-cards"></div>
         </section>
         <section class="wallet-portfolio invoice-portfolio" id="invoice-portfolio" aria-labelledby="invoice-title" hidden>
           <div class="section-header"><h2 id="invoice-title">Invoices</h2><button class="button button-outline" id="invoice-refresh" type="button">Refresh invoices</button></div>
+          <button class="button button-outline" id="sync-provider-labels" type="button" hidden>Unlock names and invoices</button>
+          <p class="wallet-message" id="provider-label-sync-status" role="status"></p>
           <p class="wallet-meta" id="invoice-status" role="status"></p>
           <input id="invoice-search" class="invoice-search" type="search" aria-label="Search invoices" aria-describedby="invoice-status" placeholder="Search title, details, or invoice number" disabled>
           <p class="wallet-meta" id="invoice-search-empty" role="status" hidden>No invoices match your search.</p>
@@ -196,6 +196,7 @@
       <section class="wallet-panel" id="preprod-top-up-panel" aria-label="Add prepaid balance" hidden>
         <form id="preprod-top-up">
           <p class="wallet-meta" id="top-up-balance"></p>
+          <p class="wallet-meta" id="top-up-upgrade" hidden>This subscription moves to the rechargeable contract in the same transaction. Lace must have enough tADA to fund the new output and pay fees. The existing prepaid balance is refunded to the wallet in that transaction.</p>
           <label>Amount to add (tADA)<input name="amount" type="number" min="0.000001" step="0.000001" required></label>
           <button class="button button-primary" type="submit">Add balance with Lace</button>
         </form>
