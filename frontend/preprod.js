@@ -38,6 +38,7 @@ let originalEditTerms;
 let invoiceSelection;
 let topUpReference;
 let invoiceRequest = 0;
+let historyRequest = 0;
 let noticeShown = false;
 const pendingKey = "safe-subscription-pending-v1";
 let pending = [];
@@ -81,6 +82,11 @@ async function checkPending() {
         if (walletAddress !== address) return;
         pending = pending.filter(p => p.hash !== item.hash);
         persistPending(); changed = true;
+        if (result.status === "confirmed" && item.action === "cancel" && labelSession && usesSharedDeployment()) {
+          void api("history-sync", { address, hash: item.hash }).then(() => {
+            if (walletAddress === address && $("subscription-history").open) void refreshHistory();
+          }).catch(() => {});
+        }
         const submission = $("portfolio-submission");
         submission.hidden = false;
         $("portfolio-submission-link").href = "https://preprod.cardanoscan.io/transaction/" + item.hash;
@@ -216,6 +222,10 @@ async function connect({ closeOnSuccess = false, newSubscription = false } = {})
   walletAddress = undefined;
   ++portfolioRequest;
   $("portfolio-list").replaceChildren();
+  ++historyRequest;
+  $("subscription-history").open = false;
+  $("subscription-history-list").replaceChildren();
+  $("subscription-history-status").textContent = "";
   clearBalanceNotifications();
   renderWallet();
   if (!globalThis.cardano?.lace?.enable) throw new Error("Open this page in a browser with Lace installed and unlocked.");
@@ -395,6 +405,8 @@ function renderDashboardMode() {
   renderPending();
   $("sync-provider-labels").hidden = !walletAddress || !labelsConfigured || checkingPrivateAccess || !!labelSession;
   $("invoice-portfolio").hidden = !labelsConfigured;
+  $("subscription-history").hidden = !labelsConfigured || !usesSharedDeployment();
+  if ($("subscription-history").open && walletAddress && !demoView) void refreshHistory();
   $("provider-name-note").textContent = labelSession
     ? "Synced privately for this wallet across browsers."
     : "Saved in this browser as a label for the provider address.";
@@ -502,6 +514,9 @@ function renderBalanceNotifications(alerts) {
 async function refreshPortfolio() {
   const request = ++portfolioRequest;
   const list = $("portfolio-list");
+  const expiredList = $("expired-subscription-list");
+  $("expired-subscriptions").hidden = true;
+  expiredList.replaceChildren();
   const message = $("portfolio-status");
   if (!walletAddress || demoView) return;
   $("balance-notifications").hidden = false;
@@ -526,7 +541,8 @@ async function refreshPortfolio() {
     ]);
     if (request !== portfolioRequest) return;
     updatePortfolioMetrics(entries);
-    message.textContent = entries.length ? "" : "This wallet has no unspent authorizations on this contract.";
+    const now = Date.now();
+    message.textContent = entries.some((entry) => entry.terms.expiresAt > now) ? "" : "This wallet has no active subscriptions.";
     const submission = $("portfolio-submission");
     if (!submission.hidden && submission.dataset.action === "fund" && entries.some((entry) =>
       entry.reference.txHash === submission.dataset.txHash)) {
@@ -536,6 +552,7 @@ async function refreshPortfolio() {
     for (const entry of entries) {
       const row = document.createElement("article");
       row.className = "authorization portfolio-row";
+      const expired = entry.terms.expiresAt <= now;
       const customer = entry.role !== "Provider";
       const provider = entry.role !== "Customer";
       const heading = document.createElement("span");
@@ -548,7 +565,7 @@ async function refreshPortfolio() {
       const reference = document.createElement("span");
       reference.className = "row-period";
       reference.textContent = entry.terms
-        ? "Your role: " + entry.role + " · " + (Date.now() < entry.terms.expiresAt ? "Active" : "Expired") + " · " + ada(entry.terms.minimum) + "–" + ada(entry.terms.maximum)
+        ? "Your role: " + entry.role + " · " + (expired ? "Expired" : now < entry.terms.startsAt ? "Scheduled" : "Active") + " · " + ada(entry.terms.minimum) + "–" + ada(entry.terms.maximum)
         : entry.reference.txHash.slice(0, 10) + "…" + entry.reference.txHash.slice(-6) + "#" + entry.reference.outputIndex;
       heading.append(title, reference);
       if (entry.terms) {
@@ -580,7 +597,7 @@ async function refreshPortfolio() {
       async function openDetails({ cancel = false } = {}) {
         setReference(entry.reference);
         const direct = $("direct-collection");
-        direct.hidden = cancel || !provider;
+        direct.hidden = cancel || !provider || expired;
         direct.open = false;
         manage.elements.amount.value = provider && entry.terms ? entry.terms.minimum / 1_000_000 : "";
         if (entry.terms) renderSubscriptionTerms(entry);
@@ -588,8 +605,7 @@ async function refreshPortfolio() {
         await openWallet("manage");
       }
       action("Details", () => void openDetails());
-      if (provider && labelsConfigured && usesSharedDeployment() && entry.terms) {
-        const now = Date.now();
+      if (provider && !expired && labelsConfigured && usesSharedDeployment() && entry.terms) {
         const { startsAt, expiresAt, periodLength } = entry.terms;
         const period = Math.floor((now - startsAt) / periodLength);
         const currentInvoice = invoices?.find((invoice) => invoice.role === "Provider"
@@ -625,7 +641,7 @@ async function refreshPortfolio() {
         }
       }
       if (customer) {
-        if (entry.terms && Date.now() < entry.terms.expiresAt) {
+        if (!expired) {
           const recharge = () => {
             topUpReference = entry.reference;
             topUpForm.reset();
@@ -644,20 +660,83 @@ async function refreshPortfolio() {
             alerts.push({ ...risk, name: title.textContent, recharge });
           }
         }
-        if (entry.terms) action("Edit", () => void openEdit(entry));
-        action("Cancel", async () => {
+        if (!expired) action("Edit", () => void openEdit(entry));
+        action(expired ? "Recover balance" : "Cancel", async () => {
           await openDetails({ cancel: true });
           $("cancel-subscription").focus();
         }, "button-danger");
       }
       row.append(heading, balance, actions);
-      list.append(row);
+      (expired ? expiredList : list).append(row);
     }
+    $("expired-subscriptions").hidden = !expiredList.childElementCount;
     renderBalanceNotifications(alerts);
   } catch (error) {
     if (request === portfolioRequest) message.textContent = error.message;
   }
 }
+
+async function refreshHistory(sync = false) {
+  const request = ++historyRequest;
+  const address = walletAddress;
+  const list = $("subscription-history-list");
+  const status = $("subscription-history-status");
+  const button = $("subscription-history-sync");
+  button.hidden = !labelSession;
+  if (!address || !labelSession) {
+    list.replaceChildren();
+    status.textContent = "Unlock names and invoices to view your private subscription history.";
+    return;
+  }
+  if (sync) button.disabled = true;
+  status.textContent = sync ? "Checking recent cancellations on Cardano…" : "Loading past subscriptions…";
+  try {
+    if (sync) await api("history-sync", { address });
+    const rows = await api("history-list", { address });
+    if (request !== historyRequest || address !== walletAddress) return;
+    list.replaceChildren();
+    status.textContent = rows.length ? "" : "No cancellations saved yet. Sync recent cancellations to look for earlier refunds.";
+    for (const entry of rows) {
+      const row = document.createElement("article");
+      row.className = "authorization portfolio-row";
+      const heading = document.createElement("div");
+      const title = document.createElement("strong");
+      title.className = "provider-name";
+      title.textContent = entry.customer && providerLabel({ customer: address, provider: entry.provider })
+        || "Cancelled subscription";
+      const date = document.createElement("span");
+      date.className = "row-period";
+      date.textContent = "Cancelled · " + invoiceDateFormat.format(new Date(entry.cancelledAt));
+      heading.append(title, date);
+      const refunded = document.createElement("span");
+      refunded.className = "row-cap";
+      refunded.textContent = ada(entry.refunded);
+      const label = document.createElement("small");
+      label.textContent = entry.customer ? "Refund received" : "Refunded to customer";
+      refunded.append(label);
+      const proof = document.createElement("a");
+      proof.className = "portfolio-actions transaction-link";
+      proof.href = "https://preprod.cardanoscan.io/transaction/" + entry.hash;
+      proof.target = "_blank";
+      proof.rel = "noopener noreferrer";
+      proof.textContent = "View Cardano refund";
+      row.append(heading, refunded, proof);
+      list.append(row);
+    }
+  } catch (error) {
+    if (request === historyRequest && address === walletAddress) {
+      status.textContent = privateSessionNeedsApproval(error)
+        ? "Unlock names and invoices to restore access." : error.message;
+    }
+  } finally {
+    if (sync) button.disabled = false;
+  }
+}
+
+$("subscription-history").addEventListener("toggle", (event) => {
+  if (event.currentTarget.open) void refreshHistory();
+});
+$("subscription-history-sync").addEventListener("click", () => void refreshHistory(true));
 
 async function refreshInvoices() {
   const request = ++invoiceRequest;
@@ -989,6 +1068,10 @@ function disconnectWallet() {
   demoView = false;
   ++portfolioRequest;
   $("portfolio-list").replaceChildren();
+  ++historyRequest;
+  $("subscription-history").open = false;
+  $("subscription-history-list").replaceChildren();
+  $("subscription-history-status").textContent = "";
   clearBalanceNotifications();
   manage.reset();
   link.hidden = true;

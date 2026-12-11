@@ -138,6 +138,10 @@ The provider enters the title and details through **Issue invoice**. The custome
 
 The provider can select **Link previous 10 tADA payment** in **Home → Invoices** to attach the verified Preprod payment in block 5516810. The server checks the confirmed transaction, subscription, participants, billing period, and amount before saving the receipt. Both parties see it as **Paid**. Linking reuses any matching invoice and requires no transaction signature when the private dashboard session is active.
 
+### Past subscriptions
+
+Home separates active, expired, and cancelled subscriptions. An expired subscription remains available for the customer to recover any unused balance. Open **Cancelled subscriptions** to view confirmed cancellations stored in Supabase, including the refunded amount, date, and Cardano receipt. **Sync recent cancellations** checks the last 40 transactions involving the shared Preprod validators and imports matching refunds. Opening the section reads Supabase. New cancellations can be recorded after confirmation when private dashboard access is active. Apply the subscription cancellation history migration before deploying this section.
+
 ### Adding prepaid balance
 
 Subscription cards show the current prepaid balance and available actions. As the customer, select **Add prepaid balance**, enter the amount to add, and sign once in Lace. Refresh after confirmation to see the updated balance. The provider, price range, billing schedule, and last paid period are preserved. The first top-up on an original subscription moves it to the rechargeable contract in the same transaction. The original prepaid balance is refunded to the wallet, which needs enough available tADA to fund the full new balance and cover the fee. New subscriptions start on the rechargeable contract.

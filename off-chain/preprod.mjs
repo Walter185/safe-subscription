@@ -86,6 +86,76 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
     return new SubscriptionContract({ provider, network, settings: settingsRefFor(validateDeployment(deployment), 0), legacy });
   }
 
+  async function cancellationHistory(action, body, origin) {
+    const owner = runLabels.requireWalletSession(body, origin);
+    const table = "subscription_cancellation_history";
+    if (action === "history-list") {
+      const params = new URLSearchParams({
+        or: "(customer_key.eq." + owner + ",provider_key.eq." + owner + ")",
+        order: "cancelled_at.desc,tx_hash.desc",
+        limit: "100",
+      });
+      const response = await runLabels.request(table + "?" + params);
+      return (await response.json()).map((row) => ({
+        hash: row.tx_hash, provider: row.provider_address, refunded: row.refund_lovelace,
+        customer: row.customer_key === owner, cancelledAt: row.cancelled_at,
+      }));
+    }
+
+    async function koios(path, data) {
+      const response = await fetch("https://preprod.koios.rest/api/v1/" + path, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data), signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) throw new Error("Preprod could not sync the cancellation history. Try again later.");
+      return response.json();
+    }
+    const selected = invoiceDeployment();
+    const instances = [contract(selected), contract(selected, true)];
+    const addresses = instances.map((instance) => instance.address);
+    if (body.hash != null && !hex(body.hash, 64)) throw new Error("Enter a valid cancellation hash.");
+    const refs = body.hash ? [{ tx_hash: body.hash }] : await koios("address_txs?order=block_height.desc,tx_hash.desc&limit=40", {
+      _addresses: addresses,
+    });
+    if (!refs.length) return { saved: 0 };
+    const transactions = await koios("tx_info", {
+      _tx_hashes: refs.map((ref) => ref.tx_hash), _inputs: true, _scripts: true,
+    });
+    const rows = [];
+    for (const tx of transactions) {
+      if (!hex(tx.tx_hash, 64) || !Number.isSafeInteger(tx.tx_timestamp)
+        || tx.outputs?.some((output) => addresses.includes(output.payment_addr?.bech32))) continue;
+      const input = tx.inputs?.find((entry) => addresses.includes(entry.payment_addr?.bech32));
+      if (!input || !tx.plutus_contracts?.some((script) => script.valid_contract === true
+        && script.address === input.payment_addr.bech32 && script.spends_input?.tx_hash === input.tx_hash
+        && script.spends_input?.tx_index === input.tx_index && script.input?.redeemer?.datum?.value?.constructor === 1)) continue;
+      const instance = instances.find((candidate) => candidate.address === input.payment_addr.bech32);
+      const [spent] = await provider.fetchUTxOs(input.tx_hash, input.tx_index);
+      if (!spent || spent.input.txHash !== input.tx_hash || spent.input.outputIndex !== input.tx_index) {
+        throw new Error("Preprod has not indexed a cancellation input yet. Try again later.");
+      }
+      try {
+        const { terms, balance } = instance.read(spent);
+        const customerKey = subscriptionPaymentKey(terms.customer);
+        const providerKey = subscriptionPaymentKey(terms.provider);
+        if ((owner !== customerKey && owner !== providerKey) || !tx.outputs?.some((output) =>
+          output.payment_addr?.bech32 === terms.customer && Number(output.value) === balance)) continue;
+        rows.push({
+          tx_hash: tx.tx_hash, customer_key: customerKey, provider_key: providerKey,
+          provider_address: terms.provider, refund_lovelace: balance,
+          cancelled_at: new Date(tx.tx_timestamp * 1000).toISOString(),
+        });
+      } catch {
+        // Outputs at the script address can contain unrelated data.
+      }
+    }
+    if (body.hash && !rows.length) throw new Error("This confirmed cancellation is not yet available in the history index.");
+    if (rows.length) await runLabels.request(table + "?on_conflict=tx_hash", {
+      method: "POST", headers: { Prefer: "resolution=ignore-duplicates" }, body: JSON.stringify(rows),
+    });
+    return { saved: rows.length };
+  }
+
   function invoiceDeployment() {
     const deployment = defaultPreprodDeployment();
     if (!deployment) throw new Error("The shared Preprod deployment is unavailable for invoicing.");
@@ -229,6 +299,7 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
         if (tx?.hash !== body.hash || !(Number(tx.blockHeight) > 0)) return { status: "pending" };
         return { status: tx.validContract === true ? "confirmed" : tx.validContract === false ? "failed" : "pending" };
       }
+      if (action === "history-list" || action === "history-sync") return cancellationHistory(action, body, origin);
       if (action === "invoice-list") return invoices.list(body, origin, historicalReceipt.hash);
       if (action === "invoice-link-receipt") {
         return invoices.linkReceipt(body, origin, historicalReceipt, async () => {

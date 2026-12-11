@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="./subscription-cards.css?v=1.7.2">
     <script defer src="./vendor/sweetalert2.all.min.js"></script>
     <script type="module" src="./app.js"></script>
-    <script type="module" src="./preprod.js?v=1.7.2-receipt-date"></script>
+    <script type="module" src="./preprod.js?v=1.7.2-history"></script>
     <title>Safe Subscription</title>
   </head>
   <body>
@@ -81,7 +81,7 @@
           <div class="metric"><dt>Active subscriptions</dt><dd id="portfolio-active-count">—</dd><small>As customer or provider</small></div>
         </dl>
         <section class="wallet-portfolio" aria-labelledby="portfolio-title">
-          <div class="section-header"><h2 id="portfolio-title">On-chain subscriptions</h2><button class="button button-outline" id="portfolio-refresh" type="button">Refresh</button></div>
+          <div class="section-header"><h2 id="portfolio-title">Active subscriptions</h2><button class="button button-outline" id="portfolio-refresh" type="button">Refresh</button></div>
           <p class="wallet-meta" id="portfolio-status" role="status"></p>
           <div id="portfolio-pending" role="status" aria-live="polite"></div>
           <div id="portfolio-submission" hidden>
@@ -90,6 +90,18 @@
           </div>
           <div id="portfolio-list" class="authorization-list subscription-cards"></div>
         </section>
+        <details class="wallet-portfolio" id="expired-subscriptions" hidden>
+          <summary>Expired subscriptions</summary>
+          <div id="expired-subscription-list" class="authorization-list subscription-cards"></div>
+        </details>
+        <details class="wallet-portfolio" id="subscription-history" hidden>
+          <summary>Cancelled subscriptions</summary>
+          <p class="wallet-meta" id="subscription-history-status" role="status"></p>
+          <div id="subscription-history-list" class="authorization-list"></div>
+          <div class="dialog-actions wallet-actions">
+            <button class="button button-outline" id="subscription-history-sync" type="button" hidden>Sync recent cancellations</button>
+          </div>
+        </details>
         <section class="wallet-portfolio invoice-portfolio" id="invoice-portfolio" aria-labelledby="invoice-title" hidden>
           <div class="section-header"><h2 id="invoice-title">Invoices</h2><button class="button button-outline" id="invoice-refresh" type="button">Refresh invoices</button></div>
           <button class="button button-outline" id="sync-provider-labels" type="button" hidden>Unlock names and invoices</button>
