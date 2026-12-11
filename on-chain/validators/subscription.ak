@@ -136,6 +136,7 @@ pub type RechargeAction {
   Charge { amount: Int }
   Close
   AddBalance { amount: Int }
+  AmendTerms
 }
 
 validator rechargeable_subscription(
@@ -167,10 +168,10 @@ validator rechargeable_subscription(
           own_ref,
           tx,
         )
-      AddBalance { amount } -> {
+      _ -> {
         expect Some(state) = datum
         expect VerificationKey(customer) = state.terms.customer.payment_credential
-        expect list.has(tx.extra_signatories, customer) && amount > 0
+        expect list.has(tx.extra_signatories, customer)
         expect [own_input] = list.filter(
           tx.inputs,
           fn(input) {
@@ -192,9 +193,23 @@ validator rechargeable_subscription(
         )
         expect InlineDatum(next_datum) = next.datum
         expect next_state: Subscription = next_datum
-        next.address == own_address && next_state == state && next.value == from_lovelace(
-          balance + amount,
-        )
+        expect next.address == own_address
+        when action is {
+          AddBalance { amount } ->
+            amount > 0 && next_state == state && next.value == from_lovelace(balance + amount)
+          AmendTerms -> {
+            let terms = next_state.terms
+            expect VerificationKey(_) = terms.provider.payment_credential
+            lovelace_of(next.value) >= balance &&
+            next.value == from_lovelace(lovelace_of(next.value)) &&
+            next_state.last_paid_period == state.last_paid_period &&
+            terms.customer == state.terms.customer &&
+            terms.starts_at == state.terms.starts_at &&
+            terms.minimum > 0 && terms.maximum >= terms.minimum &&
+            terms.period_length > 0 && terms.expires_at > terms.starts_at
+          }
+          _ -> False
+        }
       }
     }
   }

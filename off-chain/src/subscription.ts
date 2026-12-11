@@ -6,6 +6,7 @@ import {
   mConStr0,
   mConStr1,
   mConStr2,
+  mConStr3,
   mPubKeyAddress,
   output,
   referenceInput,
@@ -179,10 +180,15 @@ export class SubscriptionContract {
     if (!Number.isSafeInteger(nextBalance) || nextBalance < balance) {
       throw new Error("The prepaid balance cannot be reduced in Edit.");
     }
+    const legacyRefund = this.supportsTopUp ? [] : [
+      output({ address: terms.customer, value: { lovelace: BigInt(balance) }, label: "refund" }),
+    ];
     return this.builder.build([
       guard.pubKey({ address: terms.customer }),
-      spend.plutus({ utxo, script: this.script, redeemer: { data: mConStr1([]) } }),
-      output({ address: terms.customer, value: { lovelace: BigInt(balance) }, label: "refund" }),
+      spend.plutus({
+        utxo, script: this.script, redeemer: { data: this.supportsTopUp ? mConStr3([]) : mConStr1([]) },
+      }),
+      ...legacyRefund,
       output({
         address: destination.address,
         value: { lovelace: BigInt(nextBalance) },

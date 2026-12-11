@@ -722,13 +722,15 @@ function openEdit(entry) {
   fund.elements.maximum.value = terms.maximum / 1_000_000;
   fund.elements.balance.value = balance / 1_000_000;
   fund.elements.balance.min = String(balance / 1_000_000);
-  $("edit-balance-note").textContent = "You can increase the prepaid balance here. Keep enough tADA in Lace to cover the full new balance and fee.";
+  $("edit-balance-note").textContent = entry.supportsTopUp
+    ? "You can increase the prepaid balance here."
+    : "For this original subscription, keep enough tADA in Lace to cover the full new prepaid balance and fee.";
   fund.elements.interval.value = String(days);
   fund.elements.periods.value = Math.max(1, periods);
   originalEditTerms = JSON.stringify(fundTerms(new FormData(fund)));
   return openWallet("fund").then(() => {
     if (dialog.open && view === "fund") {
-      show("You can save a provider name without signing. Sign once in Lace to change the subscription terms. Keep enough tADA in Lace to cover the prepaid balance and transaction fee.");
+      show("You can save a provider name without signing. Sign once in Lace to save changes to the subscription terms or balance.");
     }
   });
 }
