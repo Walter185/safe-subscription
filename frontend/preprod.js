@@ -736,9 +736,8 @@ $("connect-lace").addEventListener("click", run(() => connect({
   newSubscription: continueToSubscription,
   requestPrivateAccess: true,
 })));
-async function disconnectWallet() {
+function disconnectWallet() {
   if (busy) return;
-  busy = true;
   wallet = undefined;
   walletAddress = undefined;
   $("portfolio-submission").hidden = true;
@@ -758,13 +757,6 @@ async function disconnectWallet() {
   renderWallet();
   show("");
   $("open-preprod").focus();
-  try {
-    await api("labels-logout", {});
-  } catch {
-    // Clearing the local wallet still prevents reconnecting automatically.
-  } finally {
-    busy = false;
-  }
 }
 $("header-disconnect-lace").addEventListener("click", disconnectWallet);
 $("copy-lace-address").addEventListener("click", run(async () => {

@@ -2,7 +2,7 @@
 
 *One approved provider. One charge per billing period. A price cap you control.*
 
-**v1.1.0** · Cardano DevX Hackathon
+**v1.2** · Cardano DevX Hackathon
 
 [Open Safe Subscription on Cardano Preprod](https://safe-subscription.vercel.app/)
 
@@ -92,7 +92,7 @@ The browser reads the connected wallet balance through Lace. Cardano records the
 
 Apply the migrations in [`supabase/migrations`](supabase/migrations) in order on a dedicated Supabase project with the Data API enabled. Set `SUPABASE_URL` and a server-only `SUPABASE_SECRET_KEY` in the local or Vercel server environment. Supabase stores private provider labels, one-use wallet challenges, and invoice records. Row-level security and explicit grants keep the tables unavailable to public browser roles. Without database configuration, provider names stay in the current browser and shared invoices are unavailable.
 
-When connecting Lace, approve the message to unlock private names and invoices. A valid private session for the same wallet is reused automatically. If you skip the signature or the session expires, **Unlock names and invoices** on Home lets you sign when needed. The server verifies the Cardano payment key and consumes the short-lived challenge once. An HTTP-only cookie restores the private session after reload for up to 24 hours. Disconnecting clears the cookie. Only the customer and provider can see their shared invoices. Provider labels are private to their owner. The wallet message does not authorize a transaction.
+When connecting Lace, approve the message to unlock private names and invoices. The server verifies the Cardano payment key and consumes the short-lived challenge once. An HTTP-only cookie remembers the approval for up to 24 hours in the same browser. **Disconnect Lace** clears the dashboard and stops automatic wallet connection. Reconnecting the same wallet within that period reuses the approval. A different wallet or an expired approval requires a new wallet signature. Only the customer and provider can see their shared invoices. Provider labels are private to their owner. The wallet message does not authorize a transaction.
 
 ### Invoices on Preprod
 

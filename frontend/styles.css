@@ -70,7 +70,9 @@ h1, h2, h3, .brand, .metric dd, .chain-nav strong { font-family: Chivo, system-u
 .wallet-portfolio { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 20px; }
 .wallet-portfolio .authorization-list:not(:empty) { margin-top: 12px; }
 .invoice-portfolio { margin-top: 16px; }
-.portfolio-row { grid-template-columns: minmax(0, 1fr) auto; }
+.authorization.portfolio-row { grid-template-columns: minmax(0, 1fr) minmax(0, max-content); }
+.portfolio-row > * { min-width: 0; }
+.portfolio-row .row-cap { white-space: normal; overflow-wrap: anywhere; }
 .portfolio-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
 #return-to-wallet { margin-top: 14px; }
 .hero { position: relative; isolation: isolate; overflow: hidden; border-radius: 24px; background: radial-gradient(ellipse at 78% 42%, #195bd6 0%, #0033ad 51%, #061d5b 100%); color: #fff; }
@@ -249,6 +251,11 @@ textarea { resize: vertical; }
   .wallet-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block-end: 14px; }
   .wallet-metrics .metric:first-child { grid-column: 1 / -1; }
   .wallet-metrics .metric { padding: 10px 12px; }
+  .wallet-portfolio { padding: 14px; }
+  .wallet-portfolio .section-header { flex-wrap: wrap; gap: 8px; }
+  .authorization.portfolio-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .portfolio-row .row-cap { text-align: left; }
+  .portfolio-actions .button, .portfolio-actions .transaction-link { max-width: 100%; overflow-wrap: anywhere; }
   .detail, .activity { padding: 14px; }
   .ledger .section-header { flex-wrap: wrap; }
   #preprod-fund .field-grid { grid-template-columns: 1fr; }
