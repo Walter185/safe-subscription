@@ -38,8 +38,9 @@ body:has(#guest-home:not([hidden])) #header-home { display: none; }
 #guest-home .hero-body { max-width: min(72%, 820px); padding: 38px 40px; }
 #guest-home h1 { font-size: clamp(2rem,4.2vw,3.6rem); letter-spacing: -.045em; line-height: 1.08; }
 #guest-home .hero p { max-width: 650px; }
+.guest-product-label { display: block; margin-bottom: 0.45rem; color: #e4edff; font-size: 0.875rem; font-weight: 700; }
 #guest-home .hero .button { margin-top: 18px; min-height: 44px; }
-.guest-features h2 { text-align: center; font-size: clamp(1.35rem,2.5vw,1.9rem); margin-bottom: 16px; }
+:is(.guest-features, .guest-video) > h2 { text-align: center; font-size: clamp(1.35rem,2.5vw,1.9rem); margin-bottom: 16px; }
 .guest-feature-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
 .guest-feature { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; align-content: start; gap: 8px; overflow-wrap: anywhere; }
 .guest-feature svg { color: var(--accent); }

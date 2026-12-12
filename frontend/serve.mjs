@@ -8,6 +8,8 @@ const routes = new Map([
   ["/", ["index.html", "text/html"]],
   ["/index.html", ["index.html", "text/html"]],
   ["/styles.css", ["styles.css", "text/css"]],
+  ["/demo-poster.jpg", ["demo-poster.jpg", "image/jpeg"]],
+  ["/safe-subscription-demo.mp4", ["safe-subscription-demo.mp4", "video/mp4"]],
   ["/subscription-cards.css", ["subscription-cards.css", "text/css"]],
   ["/balance-risk.js", ["balance-risk.js", "text/javascript"]],
   ["/app.js", ["app.js", "text/javascript"]],
@@ -123,7 +125,31 @@ createServer(async (request, response) => {
   try {
     const [file, contentType] = asset;
     const contents = await readFile(new URL(file, import.meta.url));
-    response.writeHead(200, { "Content-Type": contentType + "; charset=utf-8", "Cache-Control": "no-store" });
+    const headers = {
+      "Content-Type": contentType.startsWith("video/") || contentType.startsWith("image/")
+        ? contentType
+        : contentType + "; charset=utf-8",
+      "Content-Length": contents.length,
+      "Cache-Control": "no-store",
+    };
+    if (contentType === "video/mp4") {
+      headers["Accept-Ranges"] = "bytes";
+      const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range ?? "");
+      if (range && (range[1] || range[2])) {
+        const start = range[1] ? Number(range[1]) : Math.max(0, contents.length - Number(range[2]));
+        const end = range[1] && range[2] ? Math.min(Number(range[2]), contents.length - 1) : contents.length - 1;
+        if (start > end) {
+          response.writeHead(416, { "Content-Range": "bytes */" + contents.length }).end();
+          return;
+        }
+        headers["Content-Range"] = "bytes " + start + "-" + end + "/" + contents.length;
+        headers["Content-Length"] = end - start + 1;
+        response.writeHead(206, headers);
+        response.end(request.method === "HEAD" ? undefined : contents.subarray(start, end + 1));
+        return;
+      }
+    }
+    response.writeHead(200, headers);
     response.end(request.method === "HEAD" ? undefined : contents);
   } catch {
     response.writeHead(500).end("Unable to read the requested file.");

@@ -347,3 +347,9 @@ Safe Subscription currently supports Preprod only. A future Mainnet release requ
 ### v1.9 — billing dates
 
 Subscription cards highlight the next available billing date or the start of the current unpaid period, derived from the on-chain schedule. Final paid periods, expired subscriptions and known pending payments have distinct labels. Demo cards show simulated period status rather than real calendar dates. Pagination remains visible for nonempty lists, including single-page results.
+
+## Copyright and third-party licenses
+
+Copyright © 2026 Walter Liendo. All rights reserved for the original Safe Subscription contributions, including the subscription workflow, dashboard, invoices, and demo video. The hackathon submission is subject to the [Cardano DevX Hackathon Official Rules](https://alwaystrue.io/terms-hackathon).
+
+The project was generated with IOG's [cardano-init](https://github.com/input-output-hk/cardano-init) and uses the Settings contract from IOG's [ContractsLibrary](https://github.com/input-output-hk/contracts-library). Their Apache-licensed components are covered by the included [Apache License 2.0](LICENSE-APACHE). Other dependencies retain their respective licenses.

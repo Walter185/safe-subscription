@@ -1,0 +1,10 @@
+Copyright (c) 2026 Walter Liendo
+
+All rights reserved for original Safe Subscription contributions. No general
+license to reuse those contributions is granted by this notice. The Cardano
+DevX Hackathon Official Rules apply to the hackathon submission.
+
+The cardano-init scaffold and Apache-licensed ContractsLibrary components
+retain their upstream license and applicable notices. See LICENSE-APACHE and
+the upstream sources linked in README.md. Other third-party dependencies
+retain their respective licenses.
