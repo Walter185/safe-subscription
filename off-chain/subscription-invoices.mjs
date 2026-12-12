@@ -69,16 +69,7 @@ export function createSubscriptionInvoices({ request, requireWalletSession, prov
       let failed = false;
       if (row.payment_hash && !row.confirmed_at && checks < 5) {
         checks++;
-        const tx = await provider.fetchTxInfo(row.payment_hash).catch(() => null);
-        failed = tx?.validContract === false;
-        if (tx?.hash === row.payment_hash && Number(tx.blockHeight) > 0 && tx.validContract === true) {
-          const confirmedAt = new Date().toISOString();
-          await request(url({ id: "eq." + row.id, confirmed_at: "is.null" }), {
-            method: "PATCH",
-            body: JSON.stringify({ confirmed_at: confirmedAt }),
-          });
-          row.confirmed_at = confirmedAt;
-        }
+        failed = await checkPayment(row) === "Failed";
       }
       const recoveredReceipt = row.payment_hash === historicalHash
         && row.description === "Historical subscription payment"
@@ -127,17 +118,49 @@ export function createSubscriptionInvoices({ request, requireWalletSession, prov
     return { id: invoice.id };
   }
 
+  async function checkPayment(invoice) {
+    if (invoice.confirmed_at) return "Paid";
+    const tx = await provider.fetchTxInfo(invoice.payment_hash).catch(() => null);
+    if (tx?.hash !== invoice.payment_hash || !(Number(tx.blockHeight) > 0)) return "Submitted";
+    if (tx.validContract === false) return "Failed";
+    if (tx.validContract !== true) return "Submitted";
+    const confirmedAt = new Date().toISOString();
+    await request(url({ id: "eq." + invoice.id, payment_hash: "eq." + invoice.payment_hash, confirmed_at: "is.null" }), {
+      method: "PATCH",
+      body: JSON.stringify({ confirmed_at: confirmedAt }),
+    });
+    invoice.confirmed_at = confirmedAt;
+    return "Paid";
+  }
+
+  async function paymentResult(invoice) {
+    if (!invoice?.payment_hash) return null;
+    const status = await checkPayment(invoice);
+    return status === "Failed" ? null : { invoiceId: invoice.id, txHash: invoice.payment_hash, existingPayment: status };
+  }
+
+  async function providerInvoice(id, owner) {
+    const response = await request(url({ id: "eq." + id, provider_key: "eq." + owner }));
+    const [invoice] = await response.json();
+    return invoice;
+  }
+
+  async function existingPayment(id, owner) {
+    return paymentResult(await providerInvoice(id, owner));
+  }
+
   async function payable(body, origin) {
     const owner = requireWalletSession(body, origin);
     if (typeof body.invoiceId !== "string" || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(body.invoiceId)) {
       throw new Error("Select a valid invoice.");
     }
-    const response = await request(url({ id: "eq." + body.invoiceId, provider_key: "eq." + owner }));
-    const [invoice] = await response.json();
+    const invoice = await providerInvoice(body.invoiceId, owner);
+    const payment = await paymentResult(invoice);
+    if (payment) return { payment };
     if (!invoice || invoice.payment_hash || Date.parse(invoice.period_ends_at) <= Date.now()) {
       throw new Error("This invoice is unavailable for collection.");
     }
-    return invoice;
+    return { invoice };
   }
 
   async function recordPayment(id, hash) {
@@ -190,5 +213,5 @@ export function createSubscriptionInvoices({ request, requireWalletSession, prov
     throw new Error("An invoice for that period has a different amount or payment.");
   }
 
-  return { issue, list, edit, payable, recordPayment, linkReceipt };
+  return { issue, list, edit, payable, existingPayment, recordPayment, linkReceipt };
 }

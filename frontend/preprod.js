@@ -1209,10 +1209,12 @@ async function transact(action, data) {
   }
   const utxos = await wallet.getUtxos();
   const staged = await api(action, { ...data, wallet: { changeAddress, utxos }, deployment });
+  if (staged.existingPayment) return staged;
   show("Awaiting signature in Lace…");
   const witness = await wallet.signTx(staged.transaction, true);
   show("Submitting the signed transaction to Cardano Preprod…");
   const result = await api("submit", { id: staged.id, witness });
+  if (result.existingPayment) return result;
   link.href = "https://preprod.cardanoscan.io/transaction/" + result.txHash;
   link.hidden = false;
   if (/^[a-f0-9]{64}$/.test(result.txHash)) {
@@ -1468,8 +1470,8 @@ function returnToPortfolio(action, result, message) {
   const submission = $("portfolio-submission");
   submission.dataset.action = action;
   submission.dataset.txHash = result.txHash;
-  $("portfolio-submission-status").textContent = "Pending confirmation · " + message;
-  $("portfolio-submission-link").href = link.href;
+  $("portfolio-submission-status").textContent = result.existingPayment ? message : "Pending confirmation · " + message;
+  $("portfolio-submission-link").href = "https://preprod.cardanoscan.io/transaction/" + result.txHash;
   submission.hidden = false;
   dialog.close();
   $("portfolio-title").focus();
@@ -1517,9 +1519,13 @@ $("invoice-collect").addEventListener("click", run(async () => {
   let result;
   try { result = await transact("invoice-pay", { address: walletAddress, invoiceId: invoiceSelection.id }); }
   catch (error) { button.disabled = false; throw error; }
-  returnToPortfolio("invoice-pay", result, result.receiptPending
+  const messages = {
+    Paid: "This invoice is already paid.",
+    Submitted: "A payment has already been submitted and is awaiting Preprod confirmation.",
+  };
+  returnToPortfolio("invoice-pay", result, messages[result.existingPayment] ?? (result.receiptPending
     ? "Payment submitted. Save the Cardano transaction link because the invoice could not be updated."
-    : "Payment submitted. The invoice updates when Preprod confirms payment.");
+    : "Payment submitted. The invoice updates when Preprod confirms payment."));
   void refreshPortfolio();
 }));
 

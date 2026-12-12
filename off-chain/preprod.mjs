@@ -355,17 +355,24 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
         });
       }
       if (action === "invoice-pay") {
-        const invoice = await invoices.payable(body, origin);
-        const { instance, utxo } = await findInvoiceOutput(invoiceDeployment(), invoice, body.address);
-        const { address, wallet } = await readWallet(body.wallet);
-        const { terms } = instance.read(utxo);
-        if (subscriptionPaymentKey(address) !== invoice.provider_key
-          || subscriptionPaymentKey(terms.provider) !== invoice.provider_key
-          || subscriptionPaymentKey(terms.customer) !== invoice.customer_key) {
-          throw new Error("The connected provider and invoice must match the on-chain subscription.");
+        const { invoice, payment } = await invoices.payable(body, origin);
+        if (payment) return payment;
+        try {
+          const { instance, utxo } = await findInvoiceOutput(invoiceDeployment(), invoice, body.address);
+          const { address, wallet } = await readWallet(body.wallet);
+          const { terms } = instance.read(utxo);
+          if (subscriptionPaymentKey(address) !== invoice.provider_key
+            || subscriptionPaymentKey(terms.provider) !== invoice.provider_key
+            || subscriptionPaymentKey(terms.customer) !== invoice.customer_key) {
+            throw new Error("The connected provider and invoice must match the on-chain subscription.");
+          }
+          const built = await instance.collect(wallet, utxo, invoice.amount_lovelace, invoice.billing_period);
+          return stage(built, { invoiceId: invoice.id, invoiceProvider: invoice.provider_key });
+        } catch (error) {
+          const existing = await invoices.existingPayment(invoice.id, invoice.provider_key).catch(() => null);
+          if (existing) return existing;
+          throw error;
         }
-        const built = await instance.collect(wallet, utxo, invoice.amount_lovelace, invoice.billing_period);
-        return stage(built, { invoiceId: invoice.id });
       }
 
       if (action === "submit") {
@@ -373,6 +380,7 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
         if (typeof body.witness !== "string" || body.witness.length > 32_768 || !/^(?:[0-9a-f]{2})+$/i.test(body.witness)) {
           throw new Error("Lace did not return a valid witness set.");
         }
+        const { invoiceProvider, ...result } = entry.result;
         const signed = await addWitnesses(entry.tx, body.witness);
         let txHash;
         try {
@@ -381,17 +389,22 @@ export function createPreprod(projectId, signingSecret = randomBytes(32), provid
           const expectedHash = resolveTxHash(signed);
           const existing = await provider.fetchTxInfo(expectedHash).catch(() => null);
           if (existing?.hash !== expectedHash || existing.validContract !== true
-            || !(Number(existing.blockHeight) > 0)) throw error;
+            || !(Number(existing.blockHeight) > 0)) {
+            const payment = result.invoiceId && invoiceProvider
+              && await invoices.existingPayment(result.invoiceId, invoiceProvider).catch(() => null);
+            if (payment) return payment;
+            throw error;
+          }
           txHash = expectedHash;
         }
         if (entry.result.invoiceId) {
           try {
             await invoices.recordPayment(entry.result.invoiceId, txHash);
           } catch {
-            return { ...entry.result, txHash, receiptPending: true };
+            return { ...result, txHash, receiptPending: true };
           }
         }
-        return { ...entry.result, txHash };
+        return { ...result, txHash };
       }
 
       if (action === "inspect") {
